@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, Settings2 } from 'lucide-react'
+import { Download, Settings2, Upload } from 'lucide-react'
 import type { LibraryApi } from '../electron/types'
 
 export function SettingsDialog({api,close}:{api:LibraryApi;close:()=>void}) {
@@ -14,6 +14,12 @@ export function SettingsDialog({api,close}:{api:LibraryApi;close:()=>void}) {
     catch(err){setError(err instanceof Error?err.message:String(err))}
     finally{setBusy(false)}
   }
+  async function restore(){
+    setBusy(true);setError('');setMessage('')
+    try{const path=await api.restoreBackup();if(path){window.alert('Biblioteca restaurada. Copia preventiva: '+path);window.location.reload()}}
+    catch(err){setError(err instanceof Error?err.message:String(err))}
+    finally{setBusy(false)}
+  }
   return <div className="modal-backdrop" onClick={()=>{if(!busy)close()}}>
     <section className="collection-modal" role="dialog" aria-modal="true" aria-label="Configuración" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'&&!busy)close()}}>
       <button className="modal-close" aria-label="Cerrar" disabled={busy} onClick={close}>×</button>
@@ -24,7 +30,9 @@ export function SettingsDialog({api,close}:{api:LibraryApi;close:()=>void}) {
       <button className="primary-btn" disabled={busy} onClick={()=>void backup()}><Download size={16}/> {busy?'Creando copia…':'Crear copia de seguridad'}</button>
       {message&&<p role="status" style={{overflowWrap:'anywhere'}}>{message}</p>}
       {error&&<p role="alert" className="dialog-error">{error}</p>}
-      <p>Para restaurar manualmente, cierra BookShelf y conserva una copia de la biblioteca actual antes de sustituir su carpeta library por la copia exportada.</p>
+      <h3>Restaurar biblioteca</h3>
+      <p>Selecciona la carpeta de una copia exportada por BookShelf. Reemplazará la biblioteca actual, conservando una copia preventiva.</p>
+      <button className="tool-btn" disabled={busy} onClick={()=>void restore()}><Upload size={16}/> Importar copia de seguridad</button>
     </section>
   </div>
 }
