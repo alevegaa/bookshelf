@@ -51,6 +51,9 @@ export interface Collection { id: string; name: string; bookIds: string[] }
 export interface CollectionDraft { name: string; bookIds: string[] }
 export interface DeleteBookResult { books: Book[]; collections: Collection[]; warnings: string[] }
 export interface LibraryApi {
+  getVersion(): Promise<string>
+  exportBackup(): Promise<string | null>
+  restoreBackup(): Promise<string | null>
   listCollections(): Promise<Collection[]>
   saveCollection(id: string | null, draft: CollectionDraft): Promise<Collection[]>
   deleteCollection(id: string): Promise<Collection[]>

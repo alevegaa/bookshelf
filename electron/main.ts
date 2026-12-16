@@ -47,6 +47,20 @@ async function start() {
   session.defaultSession.setPermissionCheckHandler(() => false)
   session.defaultSession.on('will-download', event => event.preventDefault())
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+  ipcMain.handle('app:version', event => { assertRenderer(event); return app.getVersion() })
+  ipcMain.handle('library:restore', async event => {
+    assertRenderer(event)
+    const result = await dialog.showOpenDialog(mainWindow!, { properties: ['openDirectory'] })
+    if (result.canceled) return null
+    const confirmation = await dialog.showMessageBox(mainWindow!, { type:'warning', buttons:['Cancelar','Restaurar'], defaultId:0, cancelId:0, message:'¿Reemplazar la biblioteca actual?', detail:'Se conservará la biblioteca anterior en una carpeta independiente.' })
+    if (confirmation.response !== 1) return null
+    return library.restoreBackup(result.filePaths[0])
+  })
+  ipcMain.handle('library:backup', async event => {
+    assertRenderer(event)
+    const result = await dialog.showOpenDialog(mainWindow!, { properties: ['openDirectory', 'createDirectory'] })
+    return result.canceled ? null : library.exportBackup(result.filePaths[0])
+  })
   ipcMain.handle('library:collections', event => { assertRenderer(event); return library.listCollections() })
   ipcMain.handle('library:save-collection', (event, id: string | null, draft: CollectionDraft) => { assertRenderer(event); return library.saveCollection(id, draft) })
   ipcMain.handle('library:delete-collection', (event, id: string) => { assertRenderer(event); return library.deleteCollection(id) })

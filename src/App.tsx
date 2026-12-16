@@ -8,6 +8,7 @@ import { Reader } from './reader/Reader'
 import { BookDetails } from './BookDetails'
 import { ReadingJournalDialog } from './ReadingJournalDialog'
 import { CollectionDialog } from './CollectionDialog'
+import { SettingsDialog } from './SettingsDialog'
 import { BookCover } from './BookCover'
 import { inspectBook } from './metadata'
 import { standardGenres } from '../electron/genres'
@@ -19,6 +20,7 @@ const sortStorageKey='bookshelf.library.sort'
 const loadBookSort=():BookSort=>{try{return parseBookSort(localStorage.getItem(sortStorageKey))}catch{return 'recent'}}
 
 export default function App() {
+  const [settings,setSettings]=useState(false)
   const [books, setBooks] = useState<Book[]>([])
   const [collections,setCollections]=useState<Collection[]>([])
   const [collectionId,setCollectionId]=useState<string>()
@@ -136,10 +138,10 @@ export default function App() {
     }finally{metadataTasks.delete(book.id)}
   }
   useEffect(()=>{
-    if(!api||loading||importing||readingId)return
+    if(!api||loading||importing||readingId||settings)return
     const next=books.find(book=>!book.metadataScanned&&!metadataTasks.has(book.id)&&!deletedBooks.current.has(book.id))
     if(next)void extract(next)
-  },[books,api,loading,importing,readingId,selectedId])
+  },[books,api,loading,importing,readingId,selectedId,settings])
   const refresh=async(book:Book)=>{setMetadataBusy(true);try{await extract(book,true)}finally{setMetadataBusy(false)}}
   const chooseCover=async(book:Book)=>{if(!api)return;setMetadataBusy(true);try{const result=await api.chooseCover(book.id);if(result)replaceBook(result)}catch(err){setError(err instanceof Error?err.message:'No se pudo cambiar la portada.')}finally{setMetadataBusy(false)}}
   const selectCollection=(id:string)=>{
@@ -197,6 +199,7 @@ export default function App() {
         {collections.map(c=><button key={c.id} title={c.name} className={'nav-item collection-nav-item '+(collectionId===c.id?'active':'')} disabled={removeBusy} onClick={()=>selectCollection(c.id)}><Folder size={17}/><span className="collection-nav-name">{c.name}</span><span>{c.bookIds.length}</span></button>)}
         {!collections.length&&<button className="collection-empty-link" disabled={!api||loading||importing||removing||removeBusy} onClick={()=>setCollectionEditor({initialIds:[]})}><Plus size={14}/> Crear colección</button>}
       </nav>
+      <button className="nav-item" disabled={!api||importing||loading||removeBusy||!!readingId||!!selectedId||!!journalId||!!collectionEditor||metadataTasks.size>0} onClick={()=>setSettings(true)}><Settings2 size={17}/> Configuración</button>
       <div className="sidebar-bottom"><div className="storage-icon"><BookOpen size={17}/></div><div><strong>Tu biblioteca</strong><small>Almacenamiento local</small></div><span className="online-dot"/></div>
     </aside>
     <main className="main">
@@ -225,6 +228,7 @@ export default function App() {
         </article>)}</div> : <div className="empty"><BookMarked size={38}/><h3>{activeCollection&&!activeCollection.bookIds.length?'Esta colección está vacía':books.length ? 'No hay libros que coincidan' : 'Tu biblioteca está vacía'}</h3><p>{activeCollection&&!activeCollection.bookIds.length?'Añade los libros que quieras agrupar.':books.length ? 'Prueba otra búsqueda o cambia el filtro.' : 'Importa tus archivos EPUB, PDF o CBR para empezar a leer.'}</p>{activeCollection&&!activeCollection.bookIds.length&&<button className="primary-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}><Plus size={16}/> Añadir a la colección</button>}{!books.length&&!activeCollection && <button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Upload size={16}/> Importar libros</button>}</div>}
       </section>
     </main>
+    {settings&&api&&<SettingsDialog api={api} close={()=>setSettings(false)}/>}
     {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
     {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={patch=>update(selected.id,patch)} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
     {collectionEditor&&<CollectionDialog key={collectionEditor.id??'new'} collection={collections.find(c=>c.id===collectionEditor.id)} books={books} initialIds={collectionEditor.initialIds} close={()=>setCollectionEditor(undefined)} save={saveCollection} remove={deleteCollection}/>}
