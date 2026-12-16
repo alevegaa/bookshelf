@@ -155,7 +155,7 @@ export function PdfReader({book,settings,controls,onPosition,annotations,onSelec
     save.current({location:{kind:'pdf',page},progress:Math.round(last/numPages*100),status:last===numPages?'Leído':'En lectura'})
   }
   return <div className="pdf-layout">
-    <div ref={viewportRef} className="pdf-viewport">
+    <div ref={viewportRef} className={'pdf-viewport'+(settings.fit==='page'&&settings.pdfScale<=100?' fit-page':'')}>
       {error?<div className="reader-message" role="alert"><h2>No se pudo leer el PDF</h2><p>{error}</p></div>:!pdf?<div className="reader-message" role="status">Cargando PDF…</div>:<div className="pdf-spread">{pages.map((p,index)=><PdfPage key={p} pdf={pdf} page={p} size={{width:(size.width-(pages.length-1)*16)/pages.length,height:size.height}} settings={settings} annotations={annotations} onSelection={onSelection} onRendered={index===0?onRendered:()=>{}}/>)}</div>}
     </div>
     {pdf&&!error&&<ReaderProgress progress={progress} visible={progressVisible}/>}

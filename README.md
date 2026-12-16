@@ -2,8 +2,9 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.3.3
+## Versión 0.3.4
 
+- Se elimina la barra de desplazamiento de la biblioteca mientras el lector está abierto. Los PDF ajustados a página completa no muestran barras de desplazamiento al 100 %; el desplazamiento interior sigue disponible al ampliar o utilizar otros modos de ajuste.
 - Interfaz oscura con acentos blancos y grises neutros en los menús, controles, botones y barras de progreso. Los temas de página y los colores de subrayado se mantienen.
 - Navegación con un clic o toque en los laterales del área de lectura (izquierda: anterior; derecha: siguiente). La cápsula flotante de progreso aparece al mover el puntero y se oculta tras 1,6 segundos de inactividad. Las flechas del teclado siguen disponibles; el salto de página PDF se sitúa arriba.
 - PDF de hasta 1 GB: lectura local por rangos para evitar enviar el documento entero al proceso de interfaz. Se añade el género Oposiciones.
