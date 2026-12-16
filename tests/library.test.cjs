@@ -270,9 +270,9 @@ test('reading journals persist independently of progress, collections, favourite
   const book=result.books.find(b=>b.title==='sample'),second=result.books.find(b=>b.title==='other')
   assert.equal(book.journal,undefined)
   const quote={id:randomUUID(),text:' Una frase original de prueba. ',reference:' Página 12 '}
-  const journal={rating:4,recommended:true,review:' Buena lectura de ejemplo. ',quotes:[quote]}
+  const journal={rating:4.5,recommended:true,review:' Buena lectura de ejemplo. ',quotes:[quote]}
   const updated=await library.update(book.id,{journal})
-  const expected={rating:4,recommended:true,review:journal.review.trim(),quotes:[{...quote,text:quote.text.trim(),reference:quote.reference.trim()}]}
+  const expected={rating:4.5,recommended:true,review:journal.review.trim(),quotes:[{...quote,text:quote.text.trim(),reference:quote.reference.trim()}]}
   assert.deepEqual(updated.journal,expected)
   const [collection]=await library.saveCollection(null,{name:'Lecturas',bookIds:[book.id]})
   await library.update(book.id,{progress:40,status:'En lectura',favorite:true,location:{kind:'pdf',page:12}})
@@ -312,7 +312,7 @@ test('journal validation rejects invalid ratings, recommendations and quotes wit
   const good={rating:5,recommended:null,review:'Una reseña.',quotes:[quote]}
   await library.update(book.id,{journal:good})
   for(const journal of [
-    null,{}, {...good,rating:0},{...good,rating:6},{...good,rating:2.5},{...good,rating:'5'},
+    null,{}, {...good,rating:0},{...good,rating:6},{...good,rating:2.25},{...good,rating:0.1},{...good,rating:5.5},{...good,rating:NaN},{...good,rating:Infinity},{...good,rating:'5'},
     {...good,recommended:'sí'},{...good,review:'x'.repeat(20001)},{...good,quotes:'texto'},
     {...good,quotes:[{...quote,id:'../file'}]},{...good,quotes:[{...quote,text:'   '}]},
     {...good,quotes:[{...quote,text:'x'.repeat(4001)}]},{...good,quotes:[{...quote,reference:'x'.repeat(301)}]},
@@ -321,4 +321,54 @@ test('journal validation rejects invalid ratings, recommendations and quotes wit
   await assert.rejects(library.update(book.id,{appendQuote:{...quote,text:''}}))
   await assert.rejects(library.update(book.id,{journal:good,appendQuote:quote}))
   assert.deepEqual(library.list()[0].journal,good)
+})
+
+test('ratings accept all ten half-star increments and survive catalog reload',async t=>{
+  const root=await mkdtemp(path.join(os.tmpdir(),'bookshelf-half-stars-'))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const library=new Library(path.join(root,'data'));await library.init()
+  const file=path.join(root,'book.pdf');await writeFile(file,'%PDF-1.4\n')
+  const [book]=(await library.import([file])).books
+  const journal={rating:null,recommended:true,review:'Una reseña.',quotes:[]}
+  for(let n=1;n<=10;n++){
+    const rating=n/2
+    const saved=await library.update(book.id,{journal:{...journal,rating}})
+    assert.equal(saved.journal.rating,rating)
+    const reopened=new Library(path.join(root,'data'));await reopened.init()
+    assert.deepEqual(reopened.list()[0].journal,{...journal,rating})
+  }
+  await library.update(book.id,{journal:{...journal,rating:0.5}})
+  const reopened=new Library(path.join(root,'data'));await reopened.init()
+  assert.equal(reopened.list()[0].journal.rating,0.5)
+  await reopened.update(book.id,{journal})
+  assert.equal(reopened.list()[0].journal.rating,null)
+  assert.equal(reopened.list()[0].journal.review,journal.review)
+})
+
+test('library ordering is stable, natural, independent from storage, and puts unrated books last in both directions',()=>{
+  const {sortBooks,parseBookSort,bookSortOptions}=require('../dist-electron/librarySort.js')
+  const base=(id,title,author,progress,journal)=>({id,title,author,progress,journal})
+  const books=[
+    base('z','Zorro','Alba',0),
+    base('ten','Libro 10','Nuria',60,{rating:3.5}),
+    base('a','Árbol','Autor desconocido',100,{rating:4.5}),
+    base('two','Libro 2','Nuria',60,{rating:3.5}),
+    base('n','Nave','Álvaro',10,{rating:null}),
+    base('m','Manga','Autor desconocido',20,{rating:0.5})
+  ]
+  const ids=(sort,list=books)=>sortBooks(list,sort).map(book=>book.id)
+  assert.deepEqual(ids('recent'),['z','ten','a','two','n','m'])
+  assert.deepEqual(ids('title-asc'),['a','two','ten','m','n','z'])
+  assert.deepEqual(ids('title-desc'),['z','n','m','ten','two','a'])
+  assert.deepEqual(ids('author-asc'),['z','n','two','ten','a','m'])
+  assert.deepEqual(ids('author-desc'),['two','ten','n','z','a','m'])
+  assert.deepEqual(ids('progress-desc'),['a','two','ten','m','n','z'])
+  assert.deepEqual(ids('progress-asc'),['z','n','m','two','ten','a'])
+  assert.deepEqual(ids('rating-desc'),['a','two','ten','m','n','z'])
+  assert.deepEqual(ids('rating-asc'),['m','two','ten','a','n','z'])
+  assert.deepEqual(ids('rating-desc',books.filter(b=>['z','m','a'].includes(b.id))),['a','m','z'])
+  assert.deepEqual(books.map(b=>b.id),['z','ten','a','two','n','m'])
+  assert.equal(parseBookSort(null),'recent')
+  assert.equal(parseBookSort('invalid'),'recent')
+  for(const option of bookSortOptions)assert.equal(parseBookSort(option.value),option.value)
 })

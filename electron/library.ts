@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { basename, extname, join } from 'node:path'
 import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
 import type { Annotation, Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft, ComicPage, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
-import { journalLimits, emptyJournal } from './types'
+import { journalLimits, emptyJournal, isBookRating } from './types'
 import { detectGenre } from './genres'
 import { comicImageMime, extractComic, isRar, MAX_COMIC_BYTES, MAX_COMIC_PAGE_BYTES } from './comic'
 
@@ -342,7 +342,7 @@ function validateQuote(value: unknown): BookQuote {
 function validateJournal(value: unknown): ReadingJournal {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('La ficha de lectura no es válida.')
   const journal = value as Partial<ReadingJournal>
-  if (journal.rating !== null && (typeof journal.rating !== 'number' || !Number.isInteger(journal.rating) || journal.rating < 1 || journal.rating > 5)) throw new Error('Elige entre una y cinco estrellas, o deja el libro sin valorar.')
+  if (journal.rating !== null && !isBookRating(journal.rating)) throw new Error('Elige de media en media estrella, entre 0,5 y 5, o deja el libro sin valorar.')
   if (journal.recommended !== null && typeof journal.recommended !== 'boolean') throw new Error('La recomendación no es válida.')
   if (typeof journal.review !== 'string' || journal.review.length > journalLimits.review) throw new Error('La reseña es demasiado larga o no es válida.')
   if (!Array.isArray(journal.quotes) || journal.quotes.length > journalLimits.quotes) throw new Error('La lista de frases no es válida.')

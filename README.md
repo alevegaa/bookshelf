@@ -2,7 +2,12 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.6.0
+## Versión 0.6.1
+
+- Valoraciones en incrementos de media estrella, desde 0,5 hasta 5. Pulsa la mitad izquierda o derecha de una estrella para elegir la puntuación; se admite también la selección con teclado. Se conservan las valoraciones enteras anteriores y se permite quitar la valoración.
+- Selector de ordenación junto al filtro de género: recientes (orden original de importación), título o autor de la A a la Z y de la Z a la A, progreso o valoración de mayor a menor y de menor a mayor. Los libros sin valoración y autores desconocidos quedan al final de sus respectivos criterios, en ambas direcciones. El orden se recuerda localmente y funciona en cuadrícula, lista, filtros y colecciones sin modificar el catálogo.
+
+### Versión 0.6.0
 
 - **Ficha de lectura** independiente de favoritos: pulsa la estrella situada junto a «Leer» en cualquier libro, tanto en cuadrícula como en lista. Puedes asignar de una a cinco estrellas o quitar la valoración, escribir y editar una reseña, indicar si recomendarías el libro (sí, no o sin decidir) y conservar varias frases favoritas con su página, capítulo o referencia opcional. Todos los campos son independientes; no hace falta haber terminado el libro.
 - Para guardar una frase directamente, selecciona texto en un EPUB o PDF con capa de texto y pulsa **Guardar como frase** en el panel de marcadores y notas. En PDF se incluye el número de página; en EPUB puedes añadir tu referencia posteriormente. En los CBR y PDF escaneados las frases pueden introducirse manualmente.

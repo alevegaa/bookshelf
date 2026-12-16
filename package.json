@@ -1,6 +1,6 @@
 {
   "name": "bookshelf",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "A local-first ebook library for desktop",
   "main": "dist-electron/main.js",

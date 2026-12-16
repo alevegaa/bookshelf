@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Star, Quote, Plus, Trash2, ThumbsUp, ThumbsDown, Minus, Save, X } from 'lucide-react'
 import type { Book, BookQuote, ReadingJournal } from '../electron/types'
-import { emptyJournal, journalLimits } from '../electron/types'
+import { emptyJournal, journalLimits, formatBookRating } from '../electron/types'
 import { BookCover } from './BookCover'
 
 interface Props {
@@ -9,7 +9,7 @@ interface Props {
   close:()=>void
   save:(journal:ReadingJournal)=>Promise<void>
 }
-const ratingText=['Sin valorar','1 de 5 estrellas','2 de 5 estrellas','3 de 5 estrellas','4 de 5 estrellas','5 de 5 estrellas']
+const ratingText=(rating:number)=>rating===0?'Sin valorar':formatBookRating(rating)+' de 5 estrellas'
 
 export function ReadingJournalDialog({book,close,save}:Props){
   const [draft,setDraft]=useState<ReadingJournal>(()=>book.journal??emptyJournal())
@@ -67,10 +67,16 @@ export function ReadingJournalDialog({book,close,save}:Props){
         <section className="journal-opinion" aria-label="Mi opinión">
           <div className="journal-section">
             <h3>Mi valoración</h3>
-            <div className="journal-rating" role="group" aria-label="Valoración de una a cinco estrellas" onPointerLeave={()=>setHoverRating(undefined)}>
-              {[1,2,3,4,5].map(n=><button type="button" key={n} className={'journal-star'+(shown>=n?' filled':'')} aria-label={ratingText[n]} aria-pressed={draft.rating===n} disabled={busy} onPointerEnter={()=>setHoverRating(n)} onClick={()=>change({rating:n})}><Star size={30} fill={shown>=n?'currentColor':'none'}/></button>)}
+            <div className="journal-rating" role="radiogroup" aria-label="Valoración de 0,5 a 5 estrellas" onPointerLeave={()=>setHoverRating(undefined)}>
+              {[1,2,3,4,5].map(n=>{
+                const fill=Math.max(0,Math.min(1,shown-(n-1)))
+                return <div className="journal-star" key={n}>
+                  <span className="journal-star-art" aria-hidden="true"><Star size={30}/><span className="journal-star-fill" style={{width:fill*100+'%'}}><Star size={30} fill="currentColor"/></span></span>
+                  {[n-.5,n].map(value=><label key={value} className="journal-star-half" onPointerEnter={event=>{if(event.pointerType==='mouse')setHoverRating(value)}} title={ratingText(value)}><input type="radio" name="journal-rating" aria-label={ratingText(value)} checked={draft.rating===value} disabled={busy} onChange={()=>{setHoverRating(undefined);change({rating:value})}}/></label>)}
+                </div>
+              })}
             </div>
-            <div className="journal-rating-label"><span>{ratingText[shown]}</span>{draft.rating!==null&&<button type="button" className="journal-text-btn" disabled={busy} onClick={()=>{setHoverRating(undefined);change({rating:null})}}>Quitar valoración</button>}</div>
+            <div className="journal-rating-label"><span>{ratingText(shown)}</span>{draft.rating!==null&&<button type="button" className="journal-text-btn" disabled={busy} onClick={()=>{setHoverRating(undefined);change({rating:null})}}>Quitar valoración</button>}</div>
           </div>
           <div className="journal-section">
             <h3>¿Lo recomendarías?</h3>

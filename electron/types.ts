@@ -20,6 +20,8 @@ export interface ReadingJournal {
   review: string
   quotes: BookQuote[]
 }
+export const isBookRating = (value:unknown):value is number => typeof value==='number' && value>=0.5 && value<=5 && Number.isInteger(value*2)
+export const formatBookRating = (value:number) => value.toLocaleString('es-ES',{maximumFractionDigits:1})
 export const journalLimits = { review: 20000, quote: 4000, reference: 300, quotes: 200 } as const
 export const emptyJournal = (): ReadingJournal => ({ rating: null, recommended: null, review: '', quotes: [] })
 export interface Book {

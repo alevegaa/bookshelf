@@ -126,11 +126,18 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline:2px so
 .journal-opinion{display:flex;flex-direction:column;gap:24px;min-width:0}
 .journal-section{display:flex;flex-direction:column;gap:9px}
 .journal-section h3,.journal-section>label,.journal-quotes h3{margin:0;font-size:13px;font-weight:700;color:#e8edf5}
-.journal-rating{display:flex;align-items:center;gap:5px;width:max-content;max-width:100%}
-.journal-star{display:grid;place-items:center;background:transparent;border:0;padding:5px;border-radius:7px;color:#77879a;cursor:pointer}
-.journal-star.filled{color:#fff}
-.journal-star:hover{background:#293646;color:#fff}
-.journal-star:focus-visible,.journal-choice:focus-visible,.journal-input:focus-visible,.journal-close:focus-visible,.journal-quote-delete:focus-visible,.journal-text-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.journal-rating{display:flex;align-items:center;gap:2px;width:max-content;max-width:100%}
+.journal-star{position:relative;display:grid;place-items:center;width:48px;max-width:20%;height:44px;flex:0 1 48px;border-radius:7px;color:#77879a}
+.journal-star-art{width:30px;height:30px;position:relative;pointer-events:none}
+.journal-star-art svg{display:block;max-width:none}
+.journal-star-fill{position:absolute;top:0;left:0;height:100%;overflow:hidden;color:#fff}
+.journal-star:hover{background:#293646}
+.journal-star-half{position:absolute;top:0;left:0;width:50%;height:100%;border-radius:7px 0 0 7px;cursor:pointer}
+.journal-star-half:last-child{left:50%;border-radius:0 7px 7px 0}
+.journal-star-half input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.journal-star-half:has(input:focus-visible){outline:2px solid #fff;outline-offset:1px}
+.journal-star-half:has(input:disabled){cursor:not-allowed}
+.journal-choice:focus-visible,.journal-choice:focus-visible,.journal-input:focus-visible,.journal-close:focus-visible,.journal-quote-delete:focus-visible,.journal-text-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .journal-rating-label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px;color:#b0bbca;font-size:12px}
 .journal-text-btn{border:0;background:transparent;color:#aab9ca;font-size:11px;padding:3px 0;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 .journal-text-btn:hover{color:white}
@@ -161,3 +168,12 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline:2px so
 .journal-footer>div{display:flex;gap:9px;align-items:center;margin-left:auto}
 .journal-error{margin:0 26px 12px}
 @media(max-width:720px){.journal-body{grid-template-columns:1fr;padding:18px;gap:22px}.journal-quotes{border-left:0;border-top:1px solid #344050;padding:20px 0 0}.journal-header,.journal-footer{padding:16px 18px}.journal-heading h2{font-size:18px}}
+
+/* View sorting shares the genre/filter toolbar in both library layouts. */
+.section-head{flex-wrap:wrap;gap:12px}
+.section-head .collection-tools{max-width:100%;margin-left:auto}
+.book-sort{gap:6px;padding:0 7px 0 9px;min-height:32px}
+.book-sort svg{flex:none}
+.book-sort select{width:auto;max-width:184px;min-width:0;padding:7px 1px;border:0;background:#171f2a;color:#cbd2db;font-family:inherit;font-size:11px;cursor:pointer}
+.book-sort:focus-within{border-color:#9caabb}
+.book-sort select:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:3px}
