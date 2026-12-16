@@ -2,7 +2,11 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.6.1
+## Versión 0.6.2
+
+- Selector de ordenación simplificado a cinco criterios: fecha de incorporación, título, autor, progreso y valoración. La flecha contigua invierte el orden y muestra la dirección activa. Se conserva la preferencia anterior; los libros sin valorar y los autores desconocidos siguen al final.
+
+### Versión 0.6.1
 
 - Valoraciones en incrementos de media estrella, desde 0,5 hasta 5. Pulsa la mitad izquierda o derecha de una estrella para elegir la puntuación; se admite también la selección con teclado. Se conservan las valoraciones enteras anteriores y se permite quitar la valoración.
 - Selector de ordenación junto al filtro de género: recientes (orden original de importación), título o autor de la A a la Z y de la Z a la A, progreso o valoración de mayor a menor y de menor a mayor. Los libros sin valoración y autores desconocidos quedan al final de sus respectivos criterios, en ambas direcciones. El orden se recuerda localmente y funciona en cuadrícula, lista, filtros y colecciones sin modificar el catálogo.

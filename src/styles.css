@@ -172,8 +172,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline:2px so
 /* View sorting shares the genre/filter toolbar in both library layouts. */
 .section-head{flex-wrap:wrap;gap:12px}
 .section-head .collection-tools{max-width:100%;margin-left:auto}
-.book-sort{gap:6px;padding:0 7px 0 9px;min-height:32px}
-.book-sort svg{flex:none}
-.book-sort select{width:auto;max-width:184px;min-width:0;padding:7px 1px;border:0;background:#171f2a;color:#cbd2db;font-family:inherit;font-size:11px;cursor:pointer}
+.book-sort{gap:0;padding:0;min-height:32px}
+.book-sort .sort-direction{display:grid;place-items:center;align-self:stretch;width:32px;flex:none;padding:0;border:0;border-right:1px solid #2b3543;border-radius:5px 0 0 5px;background:transparent;color:var(--accent-text);cursor:pointer}
+.book-sort .sort-direction:hover{background:#303b4b}
+.book-sort select{width:auto;min-width:0;padding:7px 8px;border:0;border-radius:0 5px 5px 0;background:#171f2a;color:#cbd2db;font-family:inherit;font-size:11px;cursor:pointer}
 .book-sort:focus-within{border-color:#9caabb}
-.book-sort select:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:3px}
+.book-sort select:focus-visible,.book-sort .sort-direction:focus-visible{outline:2px solid #fff;outline-offset:-2px;border-radius:4px}

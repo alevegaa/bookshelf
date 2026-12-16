@@ -358,6 +358,7 @@ test('library ordering is stable, natural, independent from storage, and puts un
   ]
   const ids=(sort,list=books)=>sortBooks(list,sort).map(book=>book.id)
   assert.deepEqual(ids('recent'),['z','ten','a','two','n','m'])
+  assert.deepEqual(ids('recent-asc'),['m','n','two','a','ten','z'])
   assert.deepEqual(ids('title-asc'),['a','two','ten','m','n','z'])
   assert.deepEqual(ids('title-desc'),['z','n','m','ten','two','a'])
   assert.deepEqual(ids('author-asc'),['z','n','two','ten','a','m'])
@@ -371,4 +372,19 @@ test('library ordering is stable, natural, independent from storage, and puts un
   assert.equal(parseBookSort(null),'recent')
   assert.equal(parseBookSort('invalid'),'recent')
   for(const option of bookSortOptions)assert.equal(parseBookSort(option.value),option.value)
+})
+
+test('sort control has five criteria and reverses each without losing existing preferences',()=>{
+  const {parseBookSort,bookSortOptions,getBookSortOption,reverseBookSort,isAscendingBookSort}=require('../dist-electron/librarySort.js')
+  assert.equal(bookSortOptions.length,5)
+  assert.deepEqual(bookSortOptions.map(option=>option.label),['Fecha de incorporación','Título','Autor','Progreso','Valoración'])
+  for(const option of bookSortOptions){
+    assert.equal(parseBookSort(option.value),option.value)
+    assert.equal(parseBookSort(option.reverse),option.reverse)
+    assert.equal(getBookSortOption(option.reverse),option)
+    assert.equal(getBookSortOption(option.value),option)
+    assert.equal(reverseBookSort(option.value),option.reverse)
+    assert.equal(reverseBookSort(option.reverse),option.value)
+    assert.notEqual(isAscendingBookSort(option.value),isAscendingBookSort(option.reverse))
+  }
 })
