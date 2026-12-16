@@ -1,3 +1,4 @@
+import { constants } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { basename, extname, join } from 'node:path'
 import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
@@ -57,9 +58,11 @@ export class Library {
     return next
   }
   private async save(next: Book[], collections = this.collections) {
-    const temporary = this.catalog + '.tmp'
-    await writeFile(temporary, JSON.stringify({ version: 2, books: next, collections }, null, 2), 'utf8')
-    await rename(temporary, this.catalog)
+    const temporary = this.catalog + '.' + randomUUID() + '.tmp'
+    try {
+      await writeFile(temporary, JSON.stringify({ version: 2, books: next, collections }, null, 2), { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+      await rename(temporary, this.catalog)
+    } finally { await unlink(temporary).catch(() => {}) }
     this.books = next
     this.collections = collections
   }
@@ -158,7 +161,9 @@ export class Library {
             genre: format==='cbr'?'Cómic y manga':'Sin categoría', format, status: 'Pendiente', progress: 0, favorite: false, addedAt: new Date().toISOString()
           }
           destination = this.file(book)
-          await copyFile(path, destination)
+          await copyFile(path, destination, constants.COPYFILE_EXCL)
+          const copied = await stat(destination)
+          if (!copied.isFile() || !copied.size || copied.size > limitFor(format)) throw new Error('La copia supera el límite permitido')
           if(format==='cbr'){comicDir=this.comicDirectory(book);book.comicPages=await extractComic(destination,comicDir)}
           const collections=collectionId===undefined?this.collections:this.collections.map(c=>c.id===collectionId?{...c,bookIds:[...c.bookIds,book.id]}:c)
           await this.save([book, ...this.books],collections)
@@ -187,7 +192,7 @@ export class Library {
     if(book.format==='cbr')throw new Error('El cómic debe abrirse página por página.')
     const path = this.file(book)
     const info = await stat(path)
-    if (info.size > MAX_EPUB_BYTES) throw new Error(book.format === 'pdf' ? 'Este PDF debe abrirse mediante lectura por bloques' : 'El EPUB supera el límite de 100 MB')
+    if (!info.isFile() || !info.size || info.size > MAX_EPUB_BYTES) throw new Error(book.format === 'pdf' ? 'Este PDF debe abrirse mediante lectura por bloques' : 'El EPUB supera el límite de 100 MB')
     return Uint8Array.from(await readFile(path)).buffer
   }
   // Large PDFs are read exclusively by ID and in bounded byte ranges.
@@ -230,6 +235,8 @@ export class Library {
   async readCover(id: string): Promise<string | null> {
     const book = this.find(id)
     try {
+      const info = await stat(this.coverFile(book))
+      if (!info.isFile() || !info.size || info.size > 10 * 1024 * 1024) return null
       const bytes = await readFile(this.coverFile(book))
       const mime = imageMime(bytes)
       return mime && bytes.length <= 10 * 1024 * 1024 ? 'data:' + mime + ';base64,' + bytes.toString('base64') : null
@@ -258,7 +265,7 @@ export class Library {
       if (author && (force || book.author === 'Autor desconocido' || !book.author)) book.author = author
       const genre = detectGenre(Array.isArray(metadata?.subjects) ? metadata.subjects.slice(0, 100) : [])
       if (genre && book.genre === 'Sin categoría') book.genre = genre
-      if (cover instanceof ArrayBuffer && (book.coverSource !== 'custom' || force)) {
+      if (cover instanceof ArrayBuffer && cover.byteLength <= 10 * 1024 * 1024 && (book.coverSource !== 'custom' || force)) {
         const bytes = Buffer.from(cover)
         if (imageMime(bytes) && bytes.length <= 10 * 1024 * 1024) await this.writeCover(book, bytes, 'automatic')
       }
