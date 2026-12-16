@@ -2,8 +2,9 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.3.1
+## Versión 0.3.2
 
+- Interfaz oscura con acentos blancos y grises neutros en los menús, controles, botones y barras de progreso. Los temas de página y los colores de subrayado se mantienen.
 - Importación y lectura integrada de EPUB y PDF sin DRM; reanudación, progreso y favoritos.
 - Extracción local automática del título, autor, género (si está disponible) y portada de los EPUB. Para los PDF se consultan los metadatos y se genera una miniatura de la primera página.
 - Portadas propias en JPG, PNG y WebP, edición del título y autor, géneros predefinidos y personalizados. Un clic en la portada abre el libro; los tres puntos abren los detalles. La extracción automática también se aplica paulatinamente a los libros ya importados; respeta los cambios manuales y portadas propias. «Extraer del archivo» permite volver a detectar los campos disponibles.
