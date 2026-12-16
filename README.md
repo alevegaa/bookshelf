@@ -2,12 +2,12 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.3.0
+## Versión 0.3.1
 
 - Importación y lectura integrada de EPUB y PDF sin DRM; reanudación, progreso y favoritos.
 - Extracción local automática del título, autor, género (si está disponible) y portada de los EPUB. Para los PDF se consultan los metadatos y se genera una miniatura de la primera página.
-- Portadas propias en JPG, PNG y WebP, edición del título y autor, géneros predefinidos y personalizados. Abre los detalles con un clic en la portada o en los tres puntos. La extracción automática también se aplica paulatinamente a los libros ya importados; respeta los cambios manuales y portadas propias. «Extraer del archivo» permite volver a detectar los campos disponibles.
-- Lector con pantalla completa (F11), temas claro, sepia y oscuro, ajustes de tipografía, interlineado, márgenes y ancho para EPUB, y vista de una o dos páginas según el espacio disponible.
+- Portadas propias en JPG, PNG y WebP, edición del título y autor, géneros predefinidos y personalizados. Un clic en la portada abre el libro; los tres puntos abren los detalles. La extracción automática también se aplica paulatinamente a los libros ya importados; respeta los cambios manuales y portadas propias. «Extraer del archivo» permite volver a detectar los campos disponibles.
+- Lector con pantalla completa (F11), temas blanco (predeterminado para nuevas preferencias), sepia y oscuro, textura de papel natural activada de forma predeterminada (regulable o desactivable), ajustes de tipografía, interlineado, márgenes y ancho para EPUB, y vista de una o dos páginas según el espacio disponible. Los ajustes se muestran como botones circulares flotantes, con un único panel individual, y se aplican sin cerrar los controles. Las preferencias se guardan al modificarlas; los temas ya guardados se respetan.
 - PDF: ajuste predeterminado de la página completa a la ventana. Selecciona también ajuste al ancho o tamaño original, y modifica el zoom.
 - Búsqueda en el contenido, marcadores de página, subrayados de colores y notas con acceso rápido a su posición. Selecciona texto para subrayarlo o añadir una nota; los cambios se guardan en la biblioteca local.
 - Índice EPUB con una entrada activa; se ha ocultado el menú nativo en inglés.

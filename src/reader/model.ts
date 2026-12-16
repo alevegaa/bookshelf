@@ -1,12 +1,13 @@
 import type { BookPatch, HighlightColor, Location, MarkLocation } from '../../electron/types'
 import type { MutableRefObject } from 'react'
 export type Theme = 'light'|'sepia'|'dark'
+export type Texture = 'paper'|'grain'|'smooth'
 export type Font = 'original'|'serif'|'sans'|'mono'
 export type Fit = 'page'|'width'|'actual'
 export interface ReaderSettings {
-  theme:Theme; epubScale:number; pdfScale:number; font:Font; lineHeight:number; margin:number; pageWidth:number; spread:boolean; fit:Fit
+  theme:Theme; texture:Texture; epubScale:number; pdfScale:number; font:Font; lineHeight:number; margin:number; pageWidth:number; spread:boolean; fit:Fit
 }
-export const defaults: ReaderSettings = {theme:'sepia',epubScale:110,pdfScale:100,font:'original',lineHeight:1.55,margin:24,pageWidth:820,spread:false,fit:'page'}
+export const defaults: ReaderSettings = {theme:'light',texture:'paper',epubScale:110,pdfScale:100,font:'original',lineHeight:1.55,margin:24,pageWidth:820,spread:false,fit:'page'}
 export interface TextSelection {location:MarkLocation;text:string}
 export interface SearchHit {location:Location;text:string;label:string}
 export type SavePosition = (patch:BookPatch)=>void

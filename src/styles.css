@@ -32,3 +32,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline:2px so
 .details-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .details-actions button{flex:1;justify-content:center}
 @media(max-width:850px){.detail-modal{grid-template-columns:170px minmax(0,1fr)}}
+
+.book-card .more-btn{opacity:1;color:#c0c9d6;position:absolute;top:8px;bottom:auto;left:calc((100% - min(100%,190px))/2 + 8px);right:auto;width:29px;height:29px;background:#141a24eb;border-radius:50%;padding:0;display:grid;place-items:center}
+.book-card .more-btn:hover,.book-row .more-btn:hover{color:#ebc492;background:#283443}
+.cover-button:focus-visible,.more-btn:focus-visible{outline:2px solid #d5a66c;outline-offset:3px}
+.book-card,.book-row{cursor:default}

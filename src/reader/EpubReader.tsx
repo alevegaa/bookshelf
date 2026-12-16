@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ePub, { EpubCFI } from 'epubjs'
 import type { Rendition, Location as EpubLocation, NavItem, Contents } from 'epubjs'
 import type { Annotation, Book } from '../../electron/types'
@@ -13,11 +13,35 @@ const palette:Record<Theme,{background:string;color:string}>={light:{background:
 const fonts={original:'',serif:'Georgia, "Times New Roman", serif',sans:'Segoe UI, Arial, sans-serif',mono:'Consolas, monospace'}
 const flatten=(items:NavItem[],depth=0):{href:string;label:string;depth:number}[]=>items.flatMap(item=>[{href:item.href,label:item.label.trim()||'Capítulo',depth},...flatten(item.subitems||[],depth+1)])
 const pathPart=(href:string)=>{try{return decodeURIComponent(href.split('#')[0]).replace(/^\.\//,'')}catch{return href.split('#')[0]}}
+// A single replaceable stylesheet avoids the conflicting <style> elements
+// injected by successive epub.js themes. Apply it both to newly loaded
+// documents and immediately to all visible pages.
 function applyStyle(contents:Contents,settings:ReaderSettings){
   const doc=contents.document
+  const colors=palette[settings.theme]
   let node=doc.getElementById('bookshelf-reader-style')
-  if(!node){node=doc.createElement('style');node.id='bookshelf-reader-style';doc.head?.appendChild(node)}
-  node.textContent='body,p,li,blockquote {line-height:'+settings.lineHeight+' !important;'+(fonts[settings.font]?'font-family:'+fonts[settings.font]+' !important;':'')+'}'
+  if(!node||node.localName!=='style'){
+    node=doc.createElementNS('http://www.w3.org/1999/xhtml','style')
+    node.id='bookshelf-reader-style'
+    doc.head?.appendChild(node)
+  }
+  const css=`
+    html, html body {background-color:${colors.background} !important;color:${colors.color} !important;}
+    html body :is(p,h1,h2,h3,h4,h5,h6,li,span,blockquote,div,td,th,pre,dl,dt,dd,em,strong,small) {color:${colors.color} !important;}
+    html body {font-size:${settings.epubScale}% !important;}
+    html body, html body :is(p,li,blockquote) {line-height:${settings.lineHeight} !important;}
+    ${fonts[settings.font]?'html body, html body :is(p,h1,h2,h3,h4,h5,h6,li,span,blockquote,div,td,th,pre) {font-family:'+fonts[settings.font]+' !important;}':''}
+  `
+  if(node.textContent!==css)node.textContent=css
+  // Override an inline body background too (some EPUBs declare !important).
+  // Do not touch column geometry or publisher background images.
+  for(const element of [doc.documentElement,doc.body]){
+    if(!element)continue
+    for(const [property,value] of [['background-color',colors.background],['color',colors.color]]){
+      const style=element.style
+      style.setProperty(property,value,'important')
+    }
+  }
 }
 async function searchEpub(data:ArrayBuffer,query:string,signal:AbortSignal):Promise<SearchHit[]>{
   const publication=ePub({replacements:'blobUrl'})
@@ -57,6 +81,11 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
   const [error,setError]=useState('')
   const [page,setPage]=useState('')
   const busy=useRef(false)
+  const layoutPrefs=useRef<ReaderSettings>()
+  const layoutAnchor=useRef<string>()
+  const reflowTimer=useRef<ReturnType<typeof setTimeout>>()
+  const cancelReflow=()=>{clearTimeout(reflowTimer.current);reflowTimer.current=undefined;layoutAnchor.current=undefined}
+
   const applyMarks=(rendition:Rendition)=>{
     const desired=new Map<string,string>()
     for(const mark of marksRef.current){
@@ -105,8 +134,8 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
       updateIndex(location)
       save.current({location:{kind:'epub',cfi:start.cfi},progress:percent,status:percent===100?'Leído':'En lectura'})
     }
-    const turn=async(direction:-1|1)=>{if(!rendition||disposed||busy.current)return;busy.current=true;try{await(direction===-1?rendition.prev():rendition.next())}catch(err){fail(err)}finally{busy.current=false}}
-    const go=async(target:string)=>{if(!rendition||disposed||busy.current)return;busy.current=true;try{await rendition.display(target)}catch(err){fail(err)}finally{busy.current=false}}
+    const turn=async(direction:-1|1)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;try{await(direction===-1?rendition.prev():rendition.next())}catch(err){fail(err)}finally{busy.current=false}}
+    const go=async(target:string)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;try{await rendition.display(target)}catch(err){fail(err)}finally{busy.current=false}}
     controls.current={next:direction=>void turn(direction),jump:location=>{if(location.kind==='epub')void go(location.cfi)},search:(query,signal)=>searchEpub(data,query,signal)}
     const resize=new ResizeObserver(()=>{if(rendition&&latestRef.current&&!busy.current&&element.clientWidth>0&&element.clientHeight>0)rendition.resize(element.clientWidth,element.clientHeight)})
     resize.observe(element)
@@ -123,8 +152,7 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
         })
         rendition=publication.renderTo(element!,{width:element!.clientWidth,height:element!.clientHeight,spread:prefs.current.spread?'always':'none',minSpreadWidth:600,flow:'paginated',allowScriptedContent:false})
         renditionRef.current=rendition
-        for(const [name,colors] of Object.entries(palette))rendition.themes.register(name,{'body':{background:colors.background+' !important',color:colors.color+' !important'},'p, h1, h2, h3, h4, li, span, blockquote':{color:colors.color+' !important'}})
-        rendition.themes.select(prefs.current.theme);rendition.themes.fontSize(prefs.current.epubScale+'%')
+        layoutPrefs.current=prefs.current
         rendition.hooks.content.register((contents:Contents)=>{
           applyStyle(contents,prefs.current)
           contents.document.addEventListener('keydown',(event:KeyboardEvent)=>{
@@ -147,23 +175,42 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
       }catch(err){fail(err)}
     }
     void open()
-    return()=>{disposed=true;if(timer)clearTimeout(timer);resize.disconnect();controls.current={...emptyControls};renditionRef.current=null;renderedMarks.current.clear();latestRef.current=undefined;try{publication.destroy()}catch{/* incomplete archive */}element.replaceChildren()}
+    return()=>{disposed=true;cancelReflow();if(timer)clearTimeout(timer);resize.disconnect();controls.current={...emptyControls};renditionRef.current=null;renderedMarks.current.clear();latestRef.current=undefined;try{publication.destroy()}catch{/* incomplete archive */}element.replaceChildren()}
   },[data,controls])
+  useLayoutEffect(()=>{
+    const rendition=renditionRef.current
+    if(!rendition||!ready)return
+    const views=rendition.getContents() as unknown as Contents[]
+    if(Array.isArray(views))views.forEach(c=>applyStyle(c,settings))
+  },[settings.theme,settings.font,settings.epubScale,settings.lineHeight,ready])
+  // A color/texture change never changes pagination. Only typography or
+  // spread changes need a deferred relocation to the current text position.
   useEffect(()=>{
     const rendition=renditionRef.current
     if(!rendition||!ready)return
-    rendition.themes.select(settings.theme)
-    rendition.themes.fontSize(settings.epubScale+'%')
-    rendition.spread(settings.spread?'always':'none',600)
-    const views=rendition.getContents() as unknown as Contents[]
-    if(Array.isArray(views))views.forEach(c=>applyStyle(c,settings))
-    if(latestRef.current&&host.current)rendition.resize(host.current.clientWidth,host.current.clientHeight)
-  },[settings,ready])
+    const previous=layoutPrefs.current
+    layoutPrefs.current=settings
+    if(!previous)return
+    const spreadChanged=previous.spread!==settings.spread
+    const typographyChanged=previous.font!==settings.font||previous.epubScale!==settings.epubScale||previous.lineHeight!==settings.lineHeight
+    if(!spreadChanged&&!typographyChanged)return
+    if(!layoutAnchor.current)layoutAnchor.current=latestRef.current?.start.cfi
+    if(spreadChanged)rendition.spread(settings.spread?'always':'none',600)
+    clearTimeout(reflowTimer.current)
+    reflowTimer.current=setTimeout(()=>{
+      const target=layoutAnchor.current
+      cancelReflow()
+      if(target&&!busy.current&&renditionRef.current===rendition){
+        busy.current=true
+        void rendition.display(target).catch(()=>{}).finally(()=>{busy.current=false})
+      }
+    },220)
+  },[settings.font,settings.epubScale,settings.lineHeight,settings.spread,ready])
   useEffect(()=>{if(renditionRef.current&&ready)applyMarks(renditionRef.current)},[annotations,ready])
   const goto=(href:string)=>{
     const rendition=renditionRef.current
     if(!rendition||busy.current)return
-    busy.current=true
+    cancelReflow();busy.current=true
     void rendition.display(href).catch(()=>setError('No se pudo abrir el capítulo.')).finally(()=>{busy.current=false})
   }
   return <div className="epub-layout">
