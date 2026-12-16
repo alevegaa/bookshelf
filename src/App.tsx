@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, Settings2, ListMinus, CheckSquare, Square } from 'lucide-react'
-import type { Book, BookPatch, Collection, CollectionDraft } from '../electron/types'
+import { BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, Settings2, ListMinus, CheckSquare, Square, Star } from 'lucide-react'
+import type { Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft } from '../electron/types'
 import { Reader } from './reader/Reader'
 import { BookDetails } from './BookDetails'
+import { ReadingJournalDialog } from './ReadingJournalDialog'
 import { CollectionDialog } from './CollectionDialog'
 import { BookCover } from './BookCover'
 import { inspectBook } from './metadata'
@@ -26,6 +27,8 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [genre, setGenre] = useState('')
   const [view, setView] = useState<'grid' | 'list'>('grid')
+  const [journalId,setJournalId]=useState<string>()
+  const [journalPending,setJournalPending]=useState(false)
   const [selectedId, setSelectedId] = useState<string>()
   const [readingId, setReadingId] = useState<string>()
   const [loading, setLoading] = useState(true)
@@ -34,6 +37,7 @@ export default function App() {
   const [metadataBusy,setMetadataBusy]=useState(false)
   const [detailRevision,setDetailRevision]=useState(0)
   const searchRef = useRef<HTMLInputElement>(null)
+  const journalBook=books.find(b=>b.id===journalId)
   const selected = books.find(b => b.id === selectedId)
   const reading = books.find(b => b.id === readingId)
   const api = window.bookshelf
@@ -48,12 +52,12 @@ export default function App() {
   }, [api])
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !readingId && !collectionEditor && !selectedId) { event.preventDefault(); searchRef.current?.focus() }
-      if (event.key === 'Escape' && !readingId && !collectionEditor && !selectedId) searchRef.current?.blur()
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !readingId && !collectionEditor && !selectedId && !journalId) { event.preventDefault(); searchRef.current?.focus() }
+      if (event.key === 'Escape' && !readingId && !collectionEditor && !selectedId && !journalId) searchRef.current?.blur()
     }
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
-  }, [readingId,collectionEditor,selectedId])
+  }, [readingId,collectionEditor,selectedId,journalId])
 
   const genres = useMemo(() => Array.from(new Set([...standardGenres,...books.map(b => b.genre)])).sort((a,b) => a.localeCompare(b)), [books])
   const visible = useMemo(() => books.filter(book => {
@@ -96,6 +100,15 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo guardar el cambio.') }
   }
   const replaceBook=(book:Book)=>setBooks(prev=>prev.map(b=>b.id===book.id?book:b))
+  const saveJournal=async(id:string,journal:ReadingJournal)=>{
+    if(!api)throw new Error('Biblioteca no disponible.')
+    replaceBook(await api.updateBook(id,{journal}))
+  }
+  const appendQuote=async(id:string,quote:BookQuote)=>{
+    if(!api)throw new Error('Biblioteca no disponible.')
+    setJournalPending(true)
+    try{replaceBook(await api.updateBook(id,{appendQuote:quote}))}finally{setJournalPending(false)}
+  }
   const extract=async(book:Book,force=false)=>{
     if(!api||metadataTasks.has(book.id)||deletedBooks.current.has(book.id))return
     metadataTasks.add(book.id)
@@ -194,15 +207,16 @@ export default function App() {
           <button className="cover-wrap cover-button" aria-label={(removing?'Seleccionar ':'Leer ') + book.title} title={(removing?'Seleccionar ':'Leer ')+book.title} aria-pressed={removing?removeIds.includes(book.id):undefined} disabled={removeBusy} onClick={()=>removing?toggleRemove(book.id):startReading(book)}>
             <BookCover book={book}/>{removing&&<span className="book-selection-indicator">{removeIds.includes(book.id)?<CheckSquare size={22}/>:<Square size={22}/>}</span>}
           </button>
-          <div className="book-info"><div className="book-title" title={book.title}>{book.title}</div><div className="book-author">{book.author}</div><div className="book-meta"><span className={'status '+(book.status === 'Leído' ? 'done' : book.status === 'En lectura' ? 'reading' : '')}>{book.status}</span><span>{book.format.toUpperCase()}</span></div>{book.progress > 0 && <div className="progress" title={book.progress + '%'}><span style={{width: book.progress+'%'}}/></div>}{removing?<button className="read-card" aria-pressed={removeIds.includes(book.id)} disabled={removeBusy} onClick={()=>toggleRemove(book.id)}>{removeIds.includes(book.id)?<CheckSquare size={14}/>:<Square size={14}/>} {removeIds.includes(book.id)?'Seleccionado':'Seleccionar'}</button>:<button className="read-card" onClick={()=>startReading(book)}><BookOpen size={14}/> {book.location ? 'Continuar lectura' : 'Leer'}</button>}</div>
+          <div className="book-info"><div className="book-title" title={book.title}>{book.title}</div><div className="book-author">{book.author}</div><div className="book-meta"><span className={'status '+(book.status === 'Leído' ? 'done' : book.status === 'En lectura' ? 'reading' : '')}>{book.status}</span><span>{book.format.toUpperCase()}</span></div>{book.progress > 0 && <div className="progress" title={book.progress + '%'}><span style={{width: book.progress+'%'}}/></div>}<div className="book-card-actions">{removing?<button className="read-card" aria-pressed={removeIds.includes(book.id)} disabled={removeBusy} onClick={()=>toggleRemove(book.id)}>{removeIds.includes(book.id)?<CheckSquare size={14}/>:<Square size={14}/>} {removeIds.includes(book.id)?'Seleccionado':'Seleccionar'}</button>:<button className="read-card" onClick={()=>startReading(book)}><BookOpen size={14}/> {book.location ? 'Continuar lectura' : 'Leer'}</button>}{!removing&&<button className={'card-journal'+(book.journal?' has-journal':'')} title={book.journal?.rating?book.journal.rating+'/5 · Valoración y reseña':'Valoración y reseña'} aria-label={'Valorar y reseñar '+book.title} disabled={importing||journalPending||!api} onClick={()=>setJournalId(book.id)}><Star size={16} fill={book.journal?.rating?'currentColor':'none'}/>{book.journal?.rating&&<span>{book.journal.rating}/5</span>}</button>}</div></div>
           {!removing&&<><button className={'card-favorite ' + (book.favorite ? 'is-favorite' : '')} aria-label={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'} onClick={()=>void update(book.id,{favorite:!book.favorite})}><Heart size={16} fill={book.favorite ? 'currentColor':'none'}/></button>
           <button className="more-btn" title="Detalles" aria-label="Detalles" disabled={importing} onClick={() => setSelectedId(book.id)}><MoreHorizontal size={17}/></button></>}
         </article>)}</div> : <div className="empty"><BookMarked size={38}/><h3>{activeCollection&&!activeCollection.bookIds.length?'Esta colección está vacía':books.length ? 'No hay libros que coincidan' : 'Tu biblioteca está vacía'}</h3><p>{activeCollection&&!activeCollection.bookIds.length?'Añade los libros que quieras agrupar.':books.length ? 'Prueba otra búsqueda o cambia el filtro.' : 'Importa tus archivos EPUB, PDF o CBR para empezar a leer.'}</p>{activeCollection&&!activeCollection.bookIds.length&&<button className="primary-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}><Plus size={16}/> Añadir a la colección</button>}{!books.length&&!activeCollection && <button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Upload size={16}/> Importar libros</button>}</div>}
       </section>
     </main>
+    {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
     {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={patch=>update(selected.id,patch)} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
     {collectionEditor&&<CollectionDialog key={collectionEditor.id??'new'} collection={collections.find(c=>c.id===collectionEditor.id)} books={books} initialIds={collectionEditor.initialIds} close={()=>setCollectionEditor(undefined)} save={saveCollection} remove={deleteCollection}/>}
-    {reading && <Reader key={reading.id} book={reading} onClose={()=>setReadingId(undefined)} onPosition={patch=>{void update(reading.id,patch)}}/>}
+    {reading && <Reader key={reading.id} book={reading} onClose={()=>setReadingId(undefined)} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{void update(reading.id,patch)}}/>}
     {reading && error && <div className="reader-save-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Cerrar aviso"><X size={15}/></button></div>}
   </div>
 }

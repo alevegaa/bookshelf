@@ -151,3 +151,7 @@ html:has(.reader-shell), body:has(.reader-shell) {
 .comic-spread{display:flex;align-items:center;justify-content:center;gap:8px;min-width:100%;min-height:100%;width:max-content;height:max-content}
 .comic-page{display:block;flex:none;object-fit:contain;box-shadow:0 6px 24px #0003;max-width:none;max-height:none;user-select:none;-webkit-user-drag:none}
 .comic-page-loading,.comic-page-error{min-width:200px;max-width:380px;color:var(--ink);font-size:13px}
+/* A selected excerpt can be saved to the book's personal reading record. */
+.marks-compose .save-quote-btn{display:flex;width:100%;justify-content:center;font-size:12px;margin-top:6px}
+.quote-feedback{display:block;color:#a5d6b6;font-size:11px;line-height:1.4;padding:3px 0;overflow-wrap:anywhere}
+.quote-feedback.error{color:#ffbfc3}

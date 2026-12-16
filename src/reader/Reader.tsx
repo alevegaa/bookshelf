@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Minus, Plus, BookOpen, ListTree, Search, Bookmark, Highlighter, SlidersHorizontal, Maximize, Minimize, Trash2, X, StickyNote } from 'lucide-react'
-import type { Annotation, Book, BookPatch, HighlightColor, Location } from '../../electron/types'
+import { ArrowLeft, Minus, Plus, BookOpen, ListTree, Search, Bookmark, Highlighter, SlidersHorizontal, Maximize, Minimize, Trash2, X, StickyNote, Quote } from 'lucide-react'
+import type { Annotation, Book, BookPatch, BookQuote, HighlightColor, Location } from '../../electron/types'
+import { journalLimits } from '../../electron/types'
 import { EpubReader } from './EpubReader'
 import { PdfReader } from './PdfReader'
 import { ComicReader } from './ComicReader'
@@ -9,7 +10,7 @@ import { colorNames, defaults, emptyControls, highlightColors } from './model'
 import type { ReaderSettings, SearchHit, TextSelection, PageInfo } from './model'
 import './reader.css'
 
-export interface ReaderProps { book:Book; onPosition:(patch:BookPatch)=>void; onClose:()=>void }
+export interface ReaderProps { book:Book; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
 type Panel = 'toc'|'search'|'marks'|null
 function loadSettings(comic:boolean): ReaderSettings {
   try {
@@ -38,7 +39,7 @@ function PdfPageJump({info,jump}:{info:PageInfo;jump:(page:number)=>void}){
   }
   return <label className="reader-page-jump" title="Ir a la página"><input aria-label="Ir a la página" type="number" min={1} max={info.total} value={editing?draft:String(info.current)} onFocus={()=>{editingRef.current=true;setDraft(String(info.current));setEditing(true)}} onChange={event=>setDraft(event.currentTarget.value)} onBlur={event=>submit(event.currentTarget.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();submit(event.currentTarget.value);event.currentTarget.blur()}}}/><span> / {info.total}</span></label>
 }
-export function Reader({book,onPosition,onClose}:ReaderProps) {
+export function Reader({book,onPosition,onClose,onQuote}:ReaderProps) {
   const [data,setData]=useState<ArrayBuffer>()
   const [error,setError]=useState('')
   const comic=book.format==='cbr'
@@ -62,6 +63,8 @@ export function Reader({book,onPosition,onClose}:ReaderProps) {
   const marksRef=useRef(marks)
   const [selection,setSelection]=useState<TextSelection>()
   const [note,setNote]=useState('')
+  const [quoteBusy,setQuoteBusy]=useState(false)
+  const [quoteFeedback,setQuoteFeedback]=useState<{selection:TextSelection;message:string;error:boolean}>()
   const [color,setColor]=useState<HighlightColor>('yellow')
   const [editing,setEditing]=useState<string>()
   const [query,setQuery]=useState('')
@@ -120,13 +123,25 @@ export function Reader({book,onPosition,onClose}:ReaderProps) {
   }
   const currentBookmarked=marks.some(m=>m.kind==='bookmark'&&JSON.stringify(m.location)===JSON.stringify(position))
   const choose=(value:TextSelection)=>{
-    setSettingsOpen(false);setSelection(value);setEditing(undefined);setNote('');setFocus(false);void window.bookshelf?.setFullScreen?.(false).catch(()=>{});setPanel('marks')
+    setQuoteFeedback(undefined);setSettingsOpen(false);setSelection(value);setEditing(undefined);setNote('');setFocus(false);void window.bookshelf?.setFullScreen?.(false).catch(()=>{});setPanel('marks')
   }
   const addSelection=(kind:'highlight'|'note')=>{
     if(kind==='note'&&!note.trim())return
     if(!selection&&!position)return
     createMark(kind,{location:selection?.location||position!,text:selection?.text,note:note.trim()||undefined,color})
     setSelection(undefined);setNote('')
+  }
+  const saveQuote=async()=>{
+    if(!selection||quoteBusy)return
+    const chosen=selection
+    setQuoteBusy(true)
+    setQuoteFeedback(undefined)
+    try{
+      await onQuote({id:crypto.randomUUID(),text:chosen.text.trim().slice(0,journalLimits.quote),reference:chosen.location.kind==='pdf'?'Página '+chosen.location.page:''})
+      setQuoteFeedback({selection:chosen,message:'Frase guardada en tu ficha de lectura.',error:false})
+    }catch(err){
+      setQuoteFeedback({selection:chosen,message:err instanceof Error?err.message:'No se pudo guardar la frase.',error:true})
+    }finally{setQuoteBusy(false)}
   }
   const search=async()=>{
     if(!query.trim())return
@@ -164,6 +179,7 @@ export function Reader({book,onPosition,onClose}:ReaderProps) {
         {selection&&<><blockquote>{selection.text}</blockquote><div className="color-options">{Object.entries(highlightColors).map(([key,value])=><button type="button" className={color===key?'picked':''} key={key} style={{background:value}} aria-label={colorNames[key as HighlightColor]} onClick={()=>setColor(key as HighlightColor)}/>)}</div></>}
         <textarea value={note} onChange={e=>setNote(e.target.value)} placeholder={selection?'Nota sobre el fragmento (opcional)':'Escribe una nota sobre esta página…'} aria-label="Nota"/>
         <div className="mark-actions">{selection&&<button className="reader-button" onClick={()=>addSelection('highlight')}><Highlighter size={15}/> Subrayar</button>}<button className="reader-button" disabled={!note.trim()||(!selection&&!position)} onClick={()=>addSelection('note')}><StickyNote size={15}/> Guardar nota</button>{selection&&<button className="reader-button" aria-label="Cancelar selección" onClick={()=>setSelection(undefined)}><X size={15}/></button>}</div>
+        {selection&&<><button className="reader-button save-quote-btn" disabled={quoteBusy||!selection.text.trim()||(quoteFeedback?.selection===selection&&!quoteFeedback.error)} onClick={()=>void saveQuote()}><Quote size={15}/> {quoteBusy?'Guardando…':'Guardar como frase'}</button>{quoteFeedback?.selection===selection&&<small className={'quote-feedback'+(quoteFeedback.error?' error':'')} role={quoteFeedback.error?'alert':'status'}>{quoteFeedback.message}</small>}</>}
       </div>{marks.length===0&&<p>{comic?'No hay marcadores ni notas. Marca una página o escribe una nota.':'No hay marcadores ni notas. Selecciona texto para subrayarlo o marca una página.'}</p>}{marks.map(mark=><div className="saved-mark" key={mark.id}>
         <button className="saved-mark-link" onClick={()=>controls.current.jump(mark.location)}><span className="mark-label" style={{color:mark.kind==='bookmark'?'var(--accent)':highlightColors[mark.color||'yellow']}}>{mark.kind==='bookmark'?'Marcador':mark.kind==='highlight'?'Subrayado':'Nota'} {mark.location.kind!=='epub'?'· Pág. '+mark.location.page:''}</span>{mark.text&&<span>{mark.text}</span>}{mark.note&&<span className="mark-note">{mark.note}</span>}</button>
         {editing===mark.id?<div className="mark-edit"><textarea defaultValue={mark.note||''} aria-label="Editar nota" onBlur={e=>{modify(marksRef.current.map(m=>m.id===mark.id?{...m,note:e.target.value}:m));setEditing(undefined)}} autoFocus/><small>Se guarda al salir del campo</small></div>:<div className="mark-edit-actions"><button title="Editar nota" onClick={()=>setEditing(mark.id)}><StickyNote size={14}/></button><button title="Eliminar anotación" onClick={()=>modify(marksRef.current.filter(m=>m.id!==mark.id))}><Trash2 size={14}/></button></div>}

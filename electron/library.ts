@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { basename, extname, join } from 'node:path'
 import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
-import type { Annotation, Book, BookPatch, Collection, CollectionDraft, ComicPage, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
+import type { Annotation, Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft, ComicPage, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
+import { journalLimits, emptyJournal } from './types'
 import { detectGenre } from './genres'
 import { comicImageMime, extractComic, isRar, MAX_COMIC_BYTES, MAX_COMIC_PAGE_BYTES } from './comic'
 
@@ -280,6 +281,22 @@ export class Library {
         book.progress = Math.max(0, Math.min(100, Math.round(patch.progress)))
       }
       if (patch.status && statuses.includes(patch.status)) book.status = patch.status
+      // A full journal edit and a quick quote capture are independent operations.
+      // Merge quick captures into the latest catalog inside the serialized queue.
+      if (patch.journal !== undefined && patch.appendQuote !== undefined) throw new Error('No se puede editar la ficha y añadir una frase a la vez.')
+      if (patch.journal !== undefined) {
+        const journal = validateJournal(patch.journal)
+        if (journal.rating === null && journal.recommended === null && !journal.review && !journal.quotes.length) delete book.journal
+        else book.journal = journal
+      }
+      if (patch.appendQuote !== undefined) {
+        const quote = validateQuote(patch.appendQuote)
+        const journal = book.journal || emptyJournal()
+        if (!journal.quotes.some(item => item.id === quote.id)) {
+          if (journal.quotes.length >= journalLimits.quotes) throw new Error('Has alcanzado el límite de frases de este libro.')
+          book.journal = { ...journal, quotes: [...journal.quotes, quote] }
+        }
+      }
       if (Array.isArray(patch.annotations)) book.annotations = validateAnnotations(patch.annotations, book.format, book.comicPages)
       const position = patch.location as Location | undefined
       if (position && position.kind === book.format) {
@@ -312,4 +329,24 @@ function validateAnnotations(items: Annotation[], format: Format, comicPages?:nu
     } else return []
     return [{id:item.id,kind:item.kind,location,text:typeof item.text === 'string' ? item.text.slice(0,4000):undefined,note:typeof item.note === 'string'?item.note.slice(0,4000):undefined,color: ['yellow','green','blue','pink'].includes(item.color || '')?item.color:'yellow',createdAt:typeof item.createdAt==='string'?item.createdAt.slice(0,40):new Date().toISOString()}]
   })
+}
+
+function validateQuote(value: unknown): BookQuote {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('La frase no es válida.')
+  const quote = value as Partial<BookQuote>
+  if (!validId(quote.id) || typeof quote.text !== 'string' || !quote.text.trim() || quote.text.length > journalLimits.quote || typeof quote.reference !== 'string' || quote.reference.length > journalLimits.reference) {
+    throw new Error('Comprueba el texto y la referencia de la frase.')
+  }
+  return { id: quote.id, text: quote.text.trim(), reference: quote.reference.trim() }
+}
+function validateJournal(value: unknown): ReadingJournal {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('La ficha de lectura no es válida.')
+  const journal = value as Partial<ReadingJournal>
+  if (journal.rating !== null && (typeof journal.rating !== 'number' || !Number.isInteger(journal.rating) || journal.rating < 1 || journal.rating > 5)) throw new Error('Elige entre una y cinco estrellas, o deja el libro sin valorar.')
+  if (journal.recommended !== null && typeof journal.recommended !== 'boolean') throw new Error('La recomendación no es válida.')
+  if (typeof journal.review !== 'string' || journal.review.length > journalLimits.review) throw new Error('La reseña es demasiado larga o no es válida.')
+  if (!Array.isArray(journal.quotes) || journal.quotes.length > journalLimits.quotes) throw new Error('La lista de frases no es válida.')
+  const quotes = journal.quotes.map(validateQuote)
+  if (new Set(quotes.map(quote => quote.id)).size !== quotes.length) throw new Error('Hay frases con identificadores repetidos.')
+  return { rating: journal.rating, recommended: journal.recommended, review: journal.review.trim(), quotes }
 }

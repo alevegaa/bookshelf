@@ -2,7 +2,13 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.5.0
+## Versión 0.6.0
+
+- **Ficha de lectura** independiente de favoritos: pulsa la estrella situada junto a «Leer» en cualquier libro, tanto en cuadrícula como en lista. Puedes asignar de una a cinco estrellas o quitar la valoración, escribir y editar una reseña, indicar si recomendarías el libro (sí, no o sin decidir) y conservar varias frases favoritas con su página, capítulo o referencia opcional. Todos los campos son independientes; no hace falta haber terminado el libro.
+- Para guardar una frase directamente, selecciona texto en un EPUB o PDF con capa de texto y pulsa **Guardar como frase** en el panel de marcadores y notas. En PDF se incluye el número de página; en EPUB puedes añadir tu referencia posteriormente. En los CBR y PDF escaneados las frases pueden introducirse manualmente.
+- Los datos son personales y quedan en el catálogo local. Quitar un libro de una colección no afecta a su ficha; eliminarlo completamente de la biblioteca también elimina la ficha. Las bibliotecas anteriores no requieren migración. No se envían reseñas ni valoraciones a Internet.
+
+### Versión 0.5.0
 
 - Al pulsar **Añadir libros** dentro de una colección, los archivos importados correctamente se incluyen en esa colección automáticamente; las importaciones fallidas no dejan asociaciones.
 - **Eliminar de la colección** activa una selección múltiple en la cuadrícula o lista. Selecciona las portadas que quieres quitar y confirma **Quitar seleccionados**. Los libros, archivos, progreso, notas y demás colecciones se conservan.

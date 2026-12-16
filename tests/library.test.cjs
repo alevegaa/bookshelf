@@ -257,3 +257,68 @@ test('imports RAR4 and RAR5 comics in natural page order, persists positions and
   assert.deepEqual(await readdir(path.join(root,'data','comics')),[])
   assert.deepEqual(await readdir(path.join(root,'data','books')),[])
 })
+
+test('reading journals persist independently of progress, collections, favourites and metadata',async t=>{
+  const { randomUUID }=require('node:crypto')
+  const root=await mkdtemp(path.join(os.tmpdir(),'bookshelf-journal-'))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const library=new Library(path.join(root,'data'));await library.init()
+  const file=path.join(root,'sample.pdf')
+  const other=path.join(root,'other.pdf')
+  await writeFile(file,'%PDF-1.4\n');await writeFile(other,'%PDF-1.4\n')
+  const result=await library.import([file,other])
+  const book=result.books.find(b=>b.title==='sample'),second=result.books.find(b=>b.title==='other')
+  assert.equal(book.journal,undefined)
+  const quote={id:randomUUID(),text:' Una frase original de prueba. ',reference:' Página 12 '}
+  const journal={rating:4,recommended:true,review:' Buena lectura de ejemplo. ',quotes:[quote]}
+  const updated=await library.update(book.id,{journal})
+  const expected={rating:4,recommended:true,review:journal.review.trim(),quotes:[{...quote,text:quote.text.trim(),reference:quote.reference.trim()}]}
+  assert.deepEqual(updated.journal,expected)
+  const [collection]=await library.saveCollection(null,{name:'Lecturas',bookIds:[book.id]})
+  await library.update(book.id,{progress:40,status:'En lectura',favorite:true,location:{kind:'pdf',page:12}})
+  await library.applyMetadata(book.id,{author:'Otro autor'},null,true)
+  const captured={id:randomUUID(),text:'Segunda frase original.',reference:'Página 13'}
+  const captured2={id:randomUUID(),text:'Tercera frase original.',reference:''}
+  await Promise.all([
+    library.update(book.id,{appendQuote:captured}),
+    library.update(book.id,{progress:60}),
+    library.update(book.id,{appendQuote:captured2}),
+    library.update(book.id,{appendQuote:captured})
+  ])
+  await library.removeFromCollection(collection.id,[book.id])
+  const reopened=new Library(path.join(root,'data'));await reopened.init()
+  const stored=reopened.list().find(b=>b.id===book.id)
+  assert.deepEqual(stored.journal,{...expected,quotes:[...expected.quotes,captured,captured2]})
+  assert.equal(stored.progress,60);assert.equal(stored.favorite,true);assert.equal(stored.location.page,12)
+  assert.equal(reopened.list().find(b=>b.id===second.id).journal,undefined)
+  const edited={rating:2,recommended:false,review:'Reseña editada.',quotes:[{...captured,text:'Frase editada.'}]}
+  await reopened.update(book.id,{journal:edited})
+  assert.deepEqual(reopened.list().find(b=>b.id===book.id).journal,edited)
+  // All fields are optional for the user. An empty record removes the stored journal.
+  await reopened.update(book.id,{journal:{rating:null,recommended:null,review:'',quotes:[]}})
+  const cleared=new Library(path.join(root,'data'));await cleared.init()
+  assert.equal(cleared.list().find(b=>b.id===book.id).journal,undefined)
+  assert.equal(cleared.list().find(b=>b.id===book.id).progress,60)
+})
+
+test('journal validation rejects invalid ratings, recommendations and quotes without changing a saved record',async t=>{
+  const {randomUUID}=require('node:crypto')
+  const root=await mkdtemp(path.join(os.tmpdir(),'bookshelf-journal-validation-'))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const library=new Library(path.join(root,'data'));await library.init()
+  const file=path.join(root,'sample.pdf');await writeFile(file,'%PDF-1.4\n')
+  const [book]=(await library.import([file])).books
+  const quote={id:randomUUID(),text:'Una frase.',reference:''}
+  const good={rating:5,recommended:null,review:'Una reseña.',quotes:[quote]}
+  await library.update(book.id,{journal:good})
+  for(const journal of [
+    null,{}, {...good,rating:0},{...good,rating:6},{...good,rating:2.5},{...good,rating:'5'},
+    {...good,recommended:'sí'},{...good,review:'x'.repeat(20001)},{...good,quotes:'texto'},
+    {...good,quotes:[{...quote,id:'../file'}]},{...good,quotes:[{...quote,text:'   '}]},
+    {...good,quotes:[{...quote,text:'x'.repeat(4001)}]},{...good,quotes:[{...quote,reference:'x'.repeat(301)}]},
+    {...good,quotes:[quote,quote]},{...good,quotes:Array.from({length:201},()=>({...quote,id:randomUUID()}))}
+  ])await assert.rejects(library.update(book.id,{journal}))
+  await assert.rejects(library.update(book.id,{appendQuote:{...quote,text:''}}))
+  await assert.rejects(library.update(book.id,{journal:good,appendQuote:quote}))
+  assert.deepEqual(library.list()[0].journal,good)
+})

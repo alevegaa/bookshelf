@@ -36,7 +36,7 @@ export function BookDetails({book,update,read,close,refresh,chooseCover,busy,gen
       </fieldset>
       {error&&<p className="dialog-error" role="alert">{error}</p>}
       <div className="details-actions"><button className="tool-btn" disabled={!title.trim()||!author.trim()||locked} onClick={()=>void save()}><Save size={16}/> Guardar cambios</button><button className="primary-btn" disabled={locked} onClick={()=>{void save().then(read)}}><BookOpen size={17}/> {book.location?'Continuar lectura':'Leer ahora'}</button></div>
-      <div className="delete-book-area"><button className="danger-btn" disabled={locked} onClick={()=>{if(window.confirm('¿Eliminar «'+book.title+'» de la biblioteca? Se borrarán la copia local, su portada, progreso, marcadores y notas. El archivo original que importaste no se eliminará.'))void run(remove)}}><Trash2 size={16}/> Eliminar de la biblioteca</button></div>
+      <div className="delete-book-area"><button className="danger-btn" disabled={locked} onClick={()=>{if(window.confirm('¿Eliminar «'+book.title+'» de la biblioteca? Se borrarán la copia local, su portada, progreso, marcadores, notas y ficha de lectura. El archivo original que importaste no se eliminará.'))void run(remove)}}><Trash2 size={16}/> Eliminar de la biblioteca</button></div>
     </div>
   </div></div>
 }

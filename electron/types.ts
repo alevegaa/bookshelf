@@ -13,6 +13,15 @@ export interface Annotation {
   color?: HighlightColor
   createdAt: string
 }
+export interface BookQuote { id: string; text: string; reference: string }
+export interface ReadingJournal {
+  rating: number | null
+  recommended: boolean | null
+  review: string
+  quotes: BookQuote[]
+}
+export const journalLimits = { review: 20000, quote: 4000, reference: 300, quotes: 200 } as const
+export const emptyJournal = (): ReadingJournal => ({ rating: null, recommended: null, review: '', quotes: [] })
 export interface Book {
   id: string
   title: string
@@ -30,8 +39,9 @@ export interface Book {
   coverVersion?: number
   comicPages?: number
   annotations?: Annotation[]
+  journal?: ReadingJournal
 }
-export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations'>>
+export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations' | 'journal'>> & { appendQuote?: BookQuote }
 export interface ExtractedMetadata { title?: string; author?: string; subjects?: string[] }
 export interface ImportResult { books: Book[]; collections: Collection[]; errors: string[] }
 export interface ComicPage { bytes: ArrayBuffer; mime: string }
