@@ -1,6 +1,20 @@
 # BookShelf
 
-Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
+Biblioteca electrónica personal con almacenamiento local. Instalador disponible para Windows de 64 bits.
+
+## Descargar BookShelf 1.0.0
+
+**[Descargar el instalador para Windows](https://github.com/alevegaa/bookshelf/releases/latest)**
+
+Abre la última versión publicada y descarga `BookShelf Setup 1.0.0.exe` desde Assets. No necesitas Node.js ni Git.
+
+Ejecuta el instalador y sigue las instrucciones. Si ya tienes BookShelf, puedes conservar tu biblioteca o iniciar una instalación limpia. El instalador no está firmado digitalmente; Windows puede mostrar una advertencia.
+
+## Versión 1.0.0
+
+- Instalador guiado con icono propio y conservación de datos durante las actualizaciones.
+- Configuración con consulta de versión, exportación e importación de copias de seguridad.
+- Mejoras de seguridad y validación de archivos.
 
 ## Versión 0.6.2
 
@@ -45,20 +59,11 @@ Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento
 - Búsqueda en el contenido, marcadores de página, subrayados de colores y notas con acceso rápido a su posición. Selecciona texto para subrayarlo o añadir una nota; los cambios se guardan en la biblioteca local.
 - Índice EPUB con una entrada activa; se ha ocultado el menú nativo en inglés.
 
-## Ejecutar en escritorio
-
-Recomendado: Node.js 22 LTS o superior y npm.
-
-```bash
-npm install
-npm run desktop
-```
-
-Para actualizar una copia existente, cierra la aplicación y ejecuta `git pull`, `npm install` y `npm run desktop`.
+## Primeros pasos
 
 Pulsa **Añadir libros**, selecciona un EPUB/PDF sin DRM o un CBR y después **Leer**. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. Cierra el lector con **Biblioteca** y continúa después con **Continuar lectura**.
 
-## Comprobar y compilar
+## Desarrollo: comprobar y compilar
 
 ```bash
 npm test
@@ -67,7 +72,7 @@ npm run build
 
 Para generar un PDF de prueba de 420 MiB sin guardar archivos binarios en Git: `python tests/make-fixtures.py --large`.
 
-`npm run dev` muestra una vista previa de la interfaz sin acceso a los archivos. Para usar la biblioteca y los lectores, ejecuta la aplicación de escritorio.
+`npm run dev` muestra una vista previa de la interfaz sin acceso a los archivos. Para utilizar la biblioteca y los lectores, descarga la aplicación desde Releases.
 
 ## Datos locales
 
@@ -81,4 +86,4 @@ El proceso principal controla el acceso a los archivos con IPC limitado y valida
 - Los PDF escaneados sin capa de texto se pueden leer y marcar, pero no permiten buscar ni subrayar palabras; no hay OCR. Sus páginas conservan los colores originales del documento.
 - La extracción de metadatos depende de los campos que el archivo contiene; no se consulta Internet. La clasificación automática solo asigna géneros reconocidos.
 - La búsqueda muestra hasta 200 coincidencias. Las vistas dobles dependen del espacio de lectura disponible.
-- SQLite, las copias de seguridad y los instaladores verificados quedan pendientes.
+- SQLite y la firma digital del instalador quedan pendientes.
