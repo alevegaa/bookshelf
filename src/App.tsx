@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, BookMarked, Settings, ChevronDown, SlidersHorizontal, Upload, MoreHorizontal, Library, Sparkles } from 'lucide-react'
+import { BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, BookMarked, ChevronDown, SlidersHorizontal, Upload, MoreHorizontal, Library, Sparkles } from 'lucide-react'
 
 type Book = { id: number; title: string; author: string; genre: string; status: 'Pendiente' | 'En lectura' | 'Leído'; color: string; cover: string; progress: number; favorite?: boolean }
 const initialBooks: Book[] = [
