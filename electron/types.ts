@@ -53,6 +53,7 @@ export interface DeleteBookResult { books: Book[]; collections: Collection[]; wa
 export interface LibraryApi {
   getVersion(): Promise<string>
   exportBackup(): Promise<string | null>
+  restoreBackup(): Promise<string | null>
   listCollections(): Promise<Collection[]>
   saveCollection(id: string | null, draft: CollectionDraft): Promise<Collection[]>
   deleteCollection(id: string): Promise<Collection[]>
