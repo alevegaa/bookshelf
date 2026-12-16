@@ -1,24 +1,68 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { Library } from './library'
+import type { BookPatch } from './types'
 
-const createWindow = () => {
-  const win = new BrowserWindow({
-    width: 1440, height: 960, minWidth: 800, minHeight: 620,
-    backgroundColor: '#10141c',
-    title: 'BookShelf',
-    webPreferences: {
-      preload: join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
-    }
-  })
-  if (process.env.VITE_DEV_SERVER_URL) win.loadURL(process.env.VITE_DEV_SERVER_URL)
-  else win.loadFile(join(__dirname, '../dist/index.html'))
+const devUrl = process.env.VITE_DEV_SERVER_URL
+const rendererUrl = devUrl || pathToFileURL(join(__dirname, '../dist/index.html')).href
+let mainWindow: BrowserWindow | null = null
+
+function assertRenderer(event: IpcMainInvokeEvent) {
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
+    throw new Error('Origen IPC no autorizado')
+  }
 }
 
-app.whenReady().then(() => {
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1440, height: 960, minWidth: 800, minHeight: 620,
+    backgroundColor: '#10141c', title: 'BookShelf',
+    webPreferences: {
+      preload: join(__dirname, 'preload.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true
+    }
+  })
+  mainWindow = win
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (event, url) => { if (url !== rendererUrl) event.preventDefault() })
+  win.on('closed', () => { if (mainWindow === win) mainWindow = null })
+  void win.loadURL(rendererUrl)
+}
+
+async function start() {
+  const library = new Library(join(app.getPath('userData'), 'library'))
+  await library.init()
+  // Books are untrusted local documents. Prevent remote HTTP(S) requests from
+  // their contents; only the Vite development origin is allowed in development.
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+    const allowed = !!devUrl && new URL(details.url).origin === new URL(devUrl).origin
+    callback({ cancel: !allowed })
+  })
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+  ipcMain.handle('library:list', event => { assertRenderer(event); return library.list() })
+  ipcMain.handle('library:import', async event => {
+    assertRenderer(event)
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Libros electrónicos', extensions: ['epub', 'pdf'] }]
+    })
+    return result.canceled ? { books: library.list(), errors: [] } : library.import(result.filePaths)
+  })
+  ipcMain.handle('library:read', (event, id: string) => { assertRenderer(event); return library.read(id) })
+  ipcMain.handle('library:update', (event, id: string, patch: BookPatch) => { assertRenderer(event); return library.update(id, patch) })
   createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
-})
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus() } })
+  app.whenReady().then(start).catch(error => {
+  dialog.showErrorBox('No se pudo iniciar BookShelf', error instanceof Error ? error.message : String(error))
+    app.quit()
+  })
+}
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
