@@ -5,9 +5,9 @@ export type Texture = 'paper'|'grain'|'smooth'
 export type Font = 'original'|'serif'|'sans'|'mono'
 export type Fit = 'page'|'width'|'actual'
 export interface ReaderSettings {
-  theme:Theme; texture:Texture; epubScale:number; pdfScale:number; font:Font; lineHeight:number; margin:number; pageWidth:number; spread:boolean; fit:Fit
+  theme:Theme; texture:Texture; epubScale:number; pdfScale:number; font:Font; lineHeight:number; margin:number; pageWidth:number; spread:boolean; fit:Fit; direction:'rtl'|'ltr'
 }
-export const defaults: ReaderSettings = {theme:'light',texture:'paper',epubScale:110,pdfScale:100,font:'original',lineHeight:1.55,margin:24,pageWidth:820,spread:false,fit:'page'}
+export const defaults: ReaderSettings = {theme:'light',texture:'paper',epubScale:110,pdfScale:100,font:'original',lineHeight:1.55,margin:24,pageWidth:820,spread:false,fit:'page',direction:'rtl'}
 export interface TextSelection {location:MarkLocation;text:string}
 export interface SearchHit {location:Location;text:string;label:string}
 export interface PageInfo { current:number;total:number;chapter?:boolean }

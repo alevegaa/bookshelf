@@ -88,3 +88,15 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline:2px so
 .modal-copy .book-collections p{margin:5px 0;font-size:11px}
 .dialog-error,.modal-copy .dialog-error{color:#ffd2d4;background:#39282e;border:1px solid #744b50;padding:10px;border-radius:7px;font-size:12px;line-height:1.5;margin:0;overflow-wrap:anywhere}
 @media(max-width:720px){.collection-side-head{justify-content:center;padding:0 0 8px}.collection-nav-item .collection-nav-name,.collection-nav-item>span{display:none}.collection-empty-link{font-size:0;justify-content:center;padding:8px}.sidebar .side-divider{margin:16px 3px}.collection-side-head .sidebar-add{width:32px;height:32px}.collection-nav-item{padding:10px 0}.collection-modal{padding:20px}.collection-picker-tools{flex-wrap:wrap}.detail-modal{grid-template-columns:110px minmax(0,1fr)}}
+/* Selecting memberships is distinct from deleting books from storage. */
+.collection-selection-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px;background:#1d2735;border:1px solid #3b4859;border-radius:10px;margin-bottom:22px}
+.collection-selection-bar strong{display:block;color:#f5f7fb;font-size:13px}
+.collection-selection-bar small{display:block;margin-top:5px;font-size:11px;color:#aab6c6}
+.collection-selection-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.book-selectable .cover-button{position:relative;border-radius:6px;outline:2px solid #465365;outline-offset:3px}
+.book-selectable.book-selected .cover-button{outline-color:#fff;box-shadow:0 0 0 5px #fff2}
+.book-selection-indicator{position:absolute;top:8px;right:8px;display:grid;place-items:center;z-index:1;background:#141a24eb;color:#fff;border-radius:7px;padding:5px}
+.book-row .book-selection-indicator{top:0;right:0;padding:3px}
+.book-row .book-selection-indicator svg{width:15px;height:15px}
+.book-row.book-selected{border-color:#fff;background:#283443}
+.book-selectable .read-card[aria-pressed=true]{background:#e8edf5;border-color:#fff;color:#161d27}

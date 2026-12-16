@@ -2,7 +2,15 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.4.0
+## Versión 0.5.0
+
+- Al pulsar **Añadir libros** dentro de una colección, los archivos importados correctamente se incluyen en esa colección automáticamente; las importaciones fallidas no dejan asociaciones.
+- **Eliminar de la colección** activa una selección múltiple en la cuadrícula o lista. Selecciona las portadas que quieres quitar y confirma **Quitar seleccionados**. Los libros, archivos, progreso, notas y demás colecciones se conservan.
+- Lector CBR (archivos RAR4/RAR5 con imágenes JPG, PNG, WebP o GIF): portada automática a partir de la primera imagen, género Cómic y manga, páginas ordenadas numéricamente, lectura por defecto de derecha a izquierda (clic en el lateral izquierdo para avanzar; ajustable a izquierda a derecha), zoom, ajuste de página, vista doble con portada individual, salto a página, marcadores, notas, progreso flotante y pantalla completa. El lector conserva los colores de las imágenes, no aplica textura ni ofrece ajustes tipográficos. Las preferencias de manga son independientes de EPUB/PDF.
+- La extracción de CBR se realiza localmente en un hilo de trabajo, sin instalar WinRAR. La copia del CBR y las imágenes numeradas se guardan en la biblioteca local, por lo que ocupan espacio adicional. Los títulos se toman del nombre del archivo y el autor puede editarse manualmente.
+- Límites de CBR: 512 MiB de archivo, hasta 3000 páginas de 32 MiB cada una y 2 GiB de imágenes extraídas en total; no se admiten RAR cifrados ni multivolumen. Por ahora no hay OCR, búsqueda de texto ni subrayados en mangas. Se conserva el formato de catálogo de 0.4.0, pero versiones anteriores no reconocen los nuevos libros CBR.
+
+### Versión 0.4.0
 
 - Colecciones personalizadas: crea grupos con tu propio nombre para sagas, temarios o cualquier selección de libros. Desde la barra lateral, pulsa el icono de carpeta con un +, escribe el nombre y selecciona varios libros (o crea la colección vacía). Abre una colección y pulsa **Gestionar** para cambiar el nombre, añadir o quitar libros, o eliminar solo la colección. Un libro puede pertenecer a varias colecciones.
 - En los tres puntos de cada libro, selecciona las colecciones a las que pertenece o pulsa **Eliminar de la biblioteca**. Esta última acción requiere confirmación: elimina su entrada, progreso, notas, marcadores, asociaciones y copia local, pero conserva el archivo original que importaste.
@@ -33,7 +41,7 @@ npm run desktop
 
 Para actualizar una copia existente, cierra la aplicación y ejecuta `git pull`, `npm install` y `npm run desktop`.
 
-Pulsa **Añadir libros**, selecciona un EPUB/PDF sin DRM y después **Leer**. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. Cierra el lector con **Biblioteca** y continúa después con **Continuar lectura**.
+Pulsa **Añadir libros**, selecciona un EPUB/PDF sin DRM o un CBR y después **Leer**. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. Cierra el lector con **Biblioteca** y continúa después con **Continuar lectura**.
 
 ## Comprobar y compilar
 
@@ -48,7 +56,7 @@ Para generar un PDF de prueba de 420 MiB sin guardar archivos binarios en Git: `
 
 ## Datos locales
 
-Electron guarda los libros en `library/books`, las portadas en `library/covers` y el catálogo, con las colecciones, el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. Eliminar un libro borra la copia gestionada y su portada, no el archivo de origen. Si el sistema operativo impide borrar algún archivo, se muestra un aviso. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
+Electron guarda los libros en `library/books`, las portadas en `library/covers`, las páginas CBR en `library/comics` y el catálogo, con las colecciones, el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. Eliminar un libro borra la copia gestionada y su portada, no el archivo de origen. Si el sistema operativo impide borrar algún archivo, se muestra un aviso. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
 
 El proceso principal controla el acceso a los archivos con IPC limitado y valida los identificadores. Se bloquean las solicitudes HTTP/HTTPS externas y los scripts de los EPUB. Usa archivos de fuentes de confianza.
 

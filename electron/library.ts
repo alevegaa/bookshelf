@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { basename, extname, join } from 'node:path'
-import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import type { Annotation, Book, BookPatch, Collection, CollectionDraft, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
+import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
+import type { Annotation, Book, BookPatch, Collection, CollectionDraft, ComicPage, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
 import { detectGenre } from './genres'
+import { comicImageMime, extractComic, isRar, MAX_COMIC_BYTES, MAX_COMIC_PAGE_BYTES } from './comic'
 
 const MAX_EPUB_BYTES = 100 * 1024 * 1024
 const MAX_PDF_BYTES = 1024 * 1024 * 1024
 const MAX_RANGE_BYTES = 4 * 1024 * 1024
-const limitFor = (format: Format) => format === 'pdf' ? MAX_PDF_BYTES : MAX_EPUB_BYTES
+const limitFor = (format: Format) => format === 'pdf' ? MAX_PDF_BYTES : format === 'cbr' ? MAX_COMIC_BYTES : MAX_EPUB_BYTES
 const statuses = ['Pendiente', 'En lectura', 'Leído']
-const formats = ['epub', 'pdf']
+const formats = ['epub', 'pdf', 'cbr']
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)
 
 export class Library {
@@ -20,9 +21,11 @@ export class Library {
   constructor(root: string) { this.root = root }
   private get catalog() { return join(this.root, 'catalog.json') }
   private file(book: Book) { return join(this.root, 'books', book.id + '.' + book.format) }
+  private comicDirectory(book:Book){ return join(this.root,'comics',book.id) }
   async init() {
     await mkdir(join(this.root, 'books'), { recursive: true })
     await mkdir(join(this.root, 'covers'), { recursive: true })
+    await mkdir(join(this.root, 'comics'), { recursive: true })
     try {
       const data: unknown = JSON.parse(await readFile(this.catalog, 'utf8'))
       // Read the original array format as well as the new atomic catalog snapshot.
@@ -102,6 +105,16 @@ export class Library {
       return this.listCollections()
     })
   }
+  removeFromCollection(id: string, bookIds:string[]): Promise<Collection[]> {
+    return this.queue(async()=>{
+      const collection=this.findCollection(id)
+      if(!Array.isArray(bookIds))throw new Error('La selección de libros no es válida.')
+      const selected=new Set(bookIds)
+      for(const bookId of selected)this.find(bookId)
+      await this.save(this.books,this.collections.map(c=>c.id===collection.id?{...c,bookIds:c.bookIds.filter(bookId=>!selected.has(bookId))}:c))
+      return this.listCollections()
+    })
+  }
   deleteBook(id: string): Promise<DeleteBookResult> {
     return this.queue(async () => {
       const book = this.find(id)
@@ -113,46 +126,64 @@ export class Library {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') warnings.push('No se pudo borrar ' + description + ' del disco. El libro ya no está en la biblioteca.')
         }
       }
+      if(book.format==='cbr')try{await rm(this.comicDirectory(book),{recursive:true,force:true})}catch{warnings.push('No se pudieron borrar todas las páginas del cómic del disco.')}
       return { books: this.list(), collections: this.listCollections(), warnings }
     })
   }
-  import(paths: string[]): Promise<ImportResult> {
+  import(paths: string[], collectionId?:string): Promise<ImportResult> {
     return this.queue(async () => {
+      if(collectionId!==undefined)this.findCollection(collectionId)
       const errors: string[] = []
       for (const path of paths) {
         const name = basename(path)
         let destination: string | undefined
+        let comicDir: string | undefined
         try {
           const format = extname(name).slice(1).toLowerCase() as Format
           if (!formats.includes(format)) throw new Error('Formato no admitido')
           const info = await stat(path)
           if (!info.isFile() || info.size === 0) throw new Error('El archivo está vacío o no es un archivo válido')
-          if (info.size > limitFor(format)) throw new Error('El archivo supera el límite de '+(format === 'pdf' ? '1 GB para PDF' : '100 MB para EPUB'))
+          if (info.size > limitFor(format)) throw new Error('El archivo supera el límite de '+(format === 'pdf' ? '1 GB para PDF' : format === 'cbr' ? '512 MB para CBR' : '100 MB para EPUB'))
           const handle = await open(path, 'r')
           const header = Buffer.alloc(1024)
           let bytesRead: number
           try { ({ bytesRead } = await handle.read(header, 0, header.length, 0)) } finally { await handle.close() }
           const prefix = header.subarray(0, bytesRead)
-          if (format === 'pdf' ? !prefix.includes(Buffer.from('%PDF-')) : !(prefix[0] === 0x50 && prefix[1] === 0x4b)) {
+          if (format === 'pdf' ? !prefix.includes(Buffer.from('%PDF-')) : format === 'cbr' ? !isRar(prefix) : !(prefix[0] === 0x50 && prefix[1] === 0x4b)) {
             throw new Error('El contenido no coincide con la extensión')
           }
           const book: Book = {
             id: randomUUID(), title: basename(name, extname(name)), originalTitle: basename(name, extname(name)), author: 'Autor desconocido',
-            genre: 'Sin categoría', format, status: 'Pendiente', progress: 0, favorite: false, addedAt: new Date().toISOString()
+            genre: format==='cbr'?'Cómic y manga':'Sin categoría', format, status: 'Pendiente', progress: 0, favorite: false, addedAt: new Date().toISOString()
           }
           destination = this.file(book)
           await copyFile(path, destination)
-          await this.save([book, ...this.books])
+          if(format==='cbr'){comicDir=this.comicDirectory(book);book.comicPages=await extractComic(destination,comicDir)}
+          const collections=collectionId===undefined?this.collections:this.collections.map(c=>c.id===collectionId?{...c,bookIds:[...c.bookIds,book.id]}:c)
+          await this.save([book, ...this.books],collections)
         } catch (error) {
           if (destination) await unlink(destination).catch(() => {})
+          if (comicDir) await rm(comicDir,{recursive:true,force:true}).catch(()=>{})
           errors.push(name + ': ' + (error instanceof Error ? error.message : 'No se pudo importar'))
         }
       }
-      return { books: this.list(), errors }
+      return { books: this.list(), collections: this.listCollections(), errors }
     })
+  }
+  async readComicPage(id:string,page:number):Promise<ComicPage>{
+    const book=this.find(id)
+    if(book.format!=='cbr'||!Number.isSafeInteger(page)||page<1||page>(book.comicPages||0))throw new Error('La página del cómic no existe.')
+    const path=join(this.comicDirectory(book),page+'.page')
+    const info=await stat(path)
+    if(!info.isFile()||!info.size||info.size>MAX_COMIC_PAGE_BYTES)throw new Error('La página del cómic no es válida.')
+    const bytes=await readFile(path)
+    const mime=comicImageMime(bytes)
+    if(!mime||bytes.length>MAX_COMIC_PAGE_BYTES)throw new Error('Formato de imagen no compatible.')
+    return {bytes:Uint8Array.from(bytes).buffer,mime}
   }
   async read(id: string): Promise<ArrayBuffer> {
     const book = this.find(id)
+    if(book.format==='cbr')throw new Error('El cómic debe abrirse página por página.')
     const path = this.file(book)
     const info = await stat(path)
     if (info.size > MAX_EPUB_BYTES) throw new Error(book.format === 'pdf' ? 'Este PDF debe abrirse mediante lectura por bloques' : 'El EPUB supera el límite de 100 MB')
@@ -249,10 +280,11 @@ export class Library {
         book.progress = Math.max(0, Math.min(100, Math.round(patch.progress)))
       }
       if (patch.status && statuses.includes(patch.status)) book.status = patch.status
-      if (Array.isArray(patch.annotations)) book.annotations = validateAnnotations(patch.annotations, book.format)
+      if (Array.isArray(patch.annotations)) book.annotations = validateAnnotations(patch.annotations, book.format, book.comicPages)
       const position = patch.location as Location | undefined
       if (position && position.kind === book.format) {
         if (position.kind === 'pdf' && Number.isSafeInteger(position.page) && position.page >= 1) book.location = { kind: 'pdf', page: position.page }
+        if (position.kind === 'cbr' && Number.isSafeInteger(position.page) && position.page >= 1 && position.page <= (book.comicPages||0)) book.location = { kind:'cbr', page:position.page }
         if (position.kind === 'epub' && typeof position.cfi === 'string' && position.cfi.startsWith('epubcfi(') && position.cfi.length <= 8192) book.location = { kind: 'epub', cfi: position.cfi }
       }
       await this.save(this.books.map(b => b.id === id ? book : b))
@@ -267,12 +299,13 @@ function imageMime(bytes: Buffer): string | undefined {
   if (bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'image/png'
   if (bytes.toString('ascii',0,4) === 'RIFF' && bytes.toString('ascii',8,12) === 'WEBP') return 'image/webp'
 }
-function validateAnnotations(items: Annotation[], format: Format): Annotation[] {
+function validateAnnotations(items: Annotation[], format: Format, comicPages?:number): Annotation[] {
   return items.slice(0, 3000).flatMap(item => {
     if (!item || !validId(item.id) || !['bookmark','note','highlight'].includes(item.kind) || item.location?.kind !== format) return []
     let location: MarkLocation
     const pos = item.location
     if (pos.kind === 'epub' && typeof pos.cfi === 'string' && pos.cfi.startsWith('epubcfi(') && pos.cfi.length <= 8192) location = {kind:'epub',cfi:pos.cfi}
+    else if (pos.kind === 'cbr' && item.kind!=='highlight' && Number.isSafeInteger(pos.page) && pos.page>=1 && pos.page<=(comicPages||0)) location={kind:'cbr',page:pos.page}
     else if (pos.kind === 'pdf' && Number.isSafeInteger(pos.page) && pos.page >= 1) {
       const rects = Array.isArray(pos.rects) ? pos.rects.slice(0, 200).filter(r => r && [r.x,r.y,r.width,r.height].every(n => Number.isFinite(n) && n >= 0 && n <= 1)).map(r => ({x:r.x,y:r.y,width:r.width,height:r.height})) : undefined
       location = {kind:'pdf',page:pos.page,rects}

@@ -49,14 +49,16 @@ async function start() {
   ipcMain.handle('library:book-collections', (event, id: string, collectionIds: string[]) => { assertRenderer(event); return library.setBookCollections(id, collectionIds) })
   ipcMain.handle('library:delete-book', (event, id: string) => { assertRenderer(event); return library.deleteBook(id) })
   ipcMain.handle('library:list', event => { assertRenderer(event); return library.list() })
-  ipcMain.handle('library:import', async event => {
+  ipcMain.handle('library:import', async (event,collectionId?:string) => {
     assertRenderer(event)
     const result = await dialog.showOpenDialog(mainWindow!, {
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Libros electrónicos', extensions: ['epub', 'pdf'] }]
+      filters: [{ name: 'Libros electrónicos', extensions: ['epub', 'pdf', 'cbr'] }]
     })
-    return result.canceled ? { books: library.list(), errors: [] } : library.import(result.filePaths)
+    return result.canceled ? { books: library.list(), collections: library.listCollections(), errors: [] } : library.import(result.filePaths, collectionId)
   })
+  ipcMain.handle('library:remove-from-collection',(event,id:string,bookIds:string[])=>{assertRenderer(event);return library.removeFromCollection(id,bookIds)})
+  ipcMain.handle('library:comic-page',(event,id:string,page:number)=>{assertRenderer(event);return library.readComicPage(id,page)})
   ipcMain.handle('library:read', (event, id: string) => { assertRenderer(event); return library.read(id) })
   ipcMain.handle('library:pdf-size', (event, id: string) => { assertRenderer(event); return library.pdfSize(id) })
   ipcMain.handle('library:pdf-range', (event, id: string, begin: number, end: number) => { assertRenderer(event); return library.readPdfRange(id, begin, end) })

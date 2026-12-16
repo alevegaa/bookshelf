@@ -32,6 +32,12 @@ export async function inspectBook(book: Book): Promise<{metadata: ExtractedMetad
         }
       } catch { /* Book metadata remains useful without a cover. */ }
     } finally { if(timer) clearTimeout(timer); try {epub.destroy()} catch {/* incomplete archive */} }
+  } else if(book.format==='cbr'){
+    const api=window.bookshelf
+    if(!api)throw new Error('Biblioteca no disponible')
+    const page=await api.readComicPage(book.id,1)
+    cover=await imageToCover(new Blob([page.bytes],{type:page.mime}))
+    metadata.subjects=['Cómic y manga']
   } else {
     const task = openLocalPdf(book.id)
     try {

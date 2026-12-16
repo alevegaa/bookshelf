@@ -1,6 +1,6 @@
-export type Format = 'epub' | 'pdf'
+export type Format = 'epub' | 'pdf' | 'cbr'
 export type Status = 'Pendiente' | 'En lectura' | 'Leído'
-export type Location = { kind: 'epub'; cfi: string } | { kind: 'pdf'; page: number }
+export type Location = { kind: 'epub'; cfi: string } | { kind: 'pdf'; page: number } | { kind: 'cbr'; page: number }
 export interface PageRect { x: number; y: number; width: number; height: number }
 export type MarkLocation = Location & { rects?: PageRect[] }
 export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink'
@@ -28,11 +28,13 @@ export interface Book {
   metadataScanned?: boolean
   coverSource?: 'automatic' | 'custom'
   coverVersion?: number
+  comicPages?: number
   annotations?: Annotation[]
 }
 export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations'>>
 export interface ExtractedMetadata { title?: string; author?: string; subjects?: string[] }
-export interface ImportResult { books: Book[]; errors: string[] }
+export interface ImportResult { books: Book[]; collections: Collection[]; errors: string[] }
+export interface ComicPage { bytes: ArrayBuffer; mime: string }
 export interface Collection { id: string; name: string; bookIds: string[] }
 export interface CollectionDraft { name: string; bookIds: string[] }
 export interface DeleteBookResult { books: Book[]; collections: Collection[]; warnings: string[] }
@@ -43,7 +45,9 @@ export interface LibraryApi {
   setBookCollections(id: string, collectionIds: string[]): Promise<Collection[]>
   deleteBook(id: string): Promise<DeleteBookResult>
   listBooks(): Promise<Book[]>
-  importBooks(): Promise<ImportResult>
+  importBooks(collectionId?: string): Promise<ImportResult>
+  removeFromCollection(id: string, bookIds: string[]): Promise<Collection[]>
+  readComicPage(id: string, page: number): Promise<ComicPage>
   readBook(id: string): Promise<ArrayBuffer>
   pdfSize(id: string): Promise<number>
   readPdfRange(id: string, begin: number, end: number): Promise<ArrayBuffer>

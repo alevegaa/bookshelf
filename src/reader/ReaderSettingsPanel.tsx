@@ -3,16 +3,17 @@ import { BookOpenText, Columns2, MoveHorizontal, MoveVertical, Palette, RotateCc
 import type { Format } from '../../electron/types'
 import type { ReaderSettings } from './model'
 
-type Setting = 'theme'|'font'|'lineHeight'|'margin'|'pageWidth'|'texture'|'spread'|'fit'|'reset'
+type Setting = 'theme'|'font'|'lineHeight'|'margin'|'pageWidth'|'texture'|'spread'|'fit'|'direction'|'reset'
 const entries = [
   {id:'theme',label:'Color de página',Icon:Palette},
-  {id:'texture',label:'Textura de papel',Icon:Layers},
+  {id:'texture',label:'Textura de papel',Icon:Layers,notComic:true},
   {id:'font',label:'Tipografía',Icon:Type,epub:true},
   {id:'lineHeight',label:'Interlineado',Icon:MoveVertical,epub:true},
   {id:'margin',label:'Márgenes',Icon:Scan,epub:true},
   {id:'pageWidth',label:'Ancho de página',Icon:MoveHorizontal,epub:true},
   {id:'fit',label:'Ajuste del PDF',Icon:Maximize2,pdf:true},
   {id:'spread',label:'Vista de página',Icon:BookOpenText},
+  {id:'direction',label:'Sentido de lectura',Icon:MoveHorizontal,comic:true},
   {id:'reset',label:'Restablecer ajustes',Icon:RotateCcw},
 ] as const
 
@@ -25,7 +26,7 @@ interface Props {
 }
 export function ReaderSettingsPanel({format,settings,change,reset,close}:Props) {
   const [active,setActive]=useState<Setting|null>(null)
-  const available=entries.filter(item=>!('epub' in item && format!=='epub')&&!('pdf' in item && format!=='pdf'))
+  const available=entries.filter(item=>!('epub' in item && format!=='epub')&&!('pdf' in item && format==='epub')&&!('notComic' in item&&format==='cbr')&&!('comic' in item&&format!=='cbr')).map(item=>item.id==='theme'&&format==='cbr'?{...item,label:'Color del entorno'}:item.id==='fit'&&format==='cbr'?{...item,label:'Ajuste de página'}:item)
   const selected=available.find(item=>item.id===active)
   const range=(key:'lineHeight'|'margin'|'pageWidth',min:number,max:number,step:number,unit='')=><div className="setting-range">
     <output>{key==='lineHeight'?settings[key].toFixed(2).replace(/0$/,''):settings[key]+unit}</output>
@@ -45,7 +46,7 @@ export function ReaderSettingsPanel({format,settings,change,reset,close}:Props) 
         <div className="theme-choices">
           {([{id:'light',label:'Blanco',paper:'#ffffff',ink:'#20262c'},{id:'sepia',label:'Sepia',paper:'#f5ead5',ink:'#372c20'},{id:'dark',label:'Oscuro',paper:'#20252d',ink:'#e5e2dc'}] as const).map(item=><button type="button" key={item.id} aria-pressed={settings.theme===item.id} className={'theme-option'+(settings.theme===item.id?' selected':'')} onClick={()=>change({theme:item.id})}><span style={{background:item.paper,color:item.ink}}>Aa</span>{item.label}</button>)}
         </div>
-        {format==='pdf'&&<small>El PDF conserva los colores originales del documento; el tema cambia el entorno.</small>}
+        {format!=='epub'&&<small>Las páginas conservan sus colores originales; el tema cambia el entorno.</small>}
       </>}
       {active==='texture'&&<div className="setting-options">
         {([{id:'paper',label:'Papel natural'},{id:'grain',label:'Papel con más relieve'},{id:'smooth',label:'Sin textura'}] as const).map(item=><button type="button" className={'setting-option'+(settings.texture===item.id?' selected':'')} key={item.id} aria-pressed={settings.texture===item.id} onClick={()=>change({texture:item.id})}><span className={'texture-swatch texture-'+item.id}/>{item.label}</button>)}
@@ -63,7 +64,8 @@ export function ReaderSettingsPanel({format,settings,change,reset,close}:Props) 
         <button type="button" className={'setting-option'+(!settings.spread?' selected':'')} aria-pressed={!settings.spread} onClick={()=>change({spread:false})}><BookOpenText size={19}/> Una página</button>
         <button type="button" className={'setting-option'+(settings.spread?' selected':'')} aria-pressed={settings.spread} onClick={()=>change({spread:true})}><Columns2 size={19}/> Doble página</button>
       </div>}
-      {active==='reset'&&<div className="setting-options"><small>Restaura el fondo blanco, el papel natural y los demás valores iniciales.</small><button type="button" className="reader-button" onClick={()=>{reset();setActive(null)}}>Restablecer</button></div>}
+      {active==='direction'&&<div className="setting-options"><button type="button" className={'setting-option'+(settings.direction==='rtl'?' selected':'')} aria-pressed={settings.direction==='rtl'} onClick={()=>change({direction:'rtl'})}>Derecha a izquierda (manga)</button><button type="button" className={'setting-option'+(settings.direction==='ltr'?' selected':'')} aria-pressed={settings.direction==='ltr'} onClick={()=>change({direction:'ltr'})}>Izquierda a derecha (cómic)</button></div>}
+      {active==='reset'&&<div className="setting-options"><small>{format==='cbr'?'Restaura los ajustes iniciales del lector de manga.':'Restaura el fondo blanco, el papel natural y los demás valores iniciales.'}</small><button type="button" className="reader-button" onClick={()=>{reset();setActive(null)}}>Restablecer</button></div>}
     </section>}
   </div>
 }
