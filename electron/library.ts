@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { basename, extname, join } from 'node:path'
-import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
+import { basename, extname, join, relative, isAbsolute, sep } from 'node:path'
+import { cp, copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
 import type { Annotation, Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft, ComicPage, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
 import { journalLimits, emptyJournal, isBookRating } from './types'
 import { detectGenre } from './genres'
@@ -44,6 +44,24 @@ export class Library {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
+  }
+  exportBackup(parent: string): Promise<string> {
+    return this.queue(async () => {
+      const rel = relative(this.root, parent)
+      if (!rel || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep))) throw new Error('Elige una carpeta fuera de la biblioteca.')
+      const destination = join(parent, 'BookShelf-backup-' + randomUUID())
+      await mkdir(destination, { mode: 0o700 })
+      try {
+        for (const name of ['books', 'covers', 'comics']) {
+          await cp(join(this.root, name), join(destination, name), { recursive: true, errorOnExist: true, force: false, filter: async source => !(await import('node:fs/promises').then(fs => fs.lstat(source))).isSymbolicLink() })
+        }
+        await writeFile(join(destination, 'catalog.json'), JSON.stringify({version: 2, books: this.books, collections: this.collections}, null, 2), {flag: 'wx', mode: 0o600})
+        return destination
+      } catch (error) {
+        await rm(destination, {recursive: true, force: true}).catch(() => {})
+        throw error
+      }
+    })
   }
   list(): Book[] { return this.books.map(b => ({ ...b })) }
   private find(id: unknown): Book {
