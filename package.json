@@ -40,10 +40,12 @@
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
-      "package.json"
+      "package.json",
+      "!**/*.map"
     ],
     "directories": {
-      "buildResources": "resources"
+      "buildResources": "resources",
+      "output": "release"
     },
     "win": {
       "target": "nsis"
@@ -53,7 +55,8 @@
     },
     "linux": {
       "target": "AppImage"
-    }
+    },
+    "compression": "maximum"
   },
   "overrides": {
     "epubjs": {
