@@ -1,0 +1,55 @@
+name: Publish macOS 1.0.0
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/release-macos.yml'
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.0.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - run: node scripts/generate-icon.cjs
+      - run: npm run build
+      - run: npx electron-builder --mac --${{ matrix.arch }} --publish never -c.mac.identity=null -c.mac.icon=resources/icon.ico '-c.artifactName=BookShelf-1.0.0-mac-${arch}.${ext}'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - run: |
+          cd release
+          for f in *.dmg; do shasum -a 256 "$f" > "$f.sha256"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: |
+            release/*.dmg
+            release/*.sha256
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-*
+          merge-multiple: true
+          path: installers
+      - run: gh release upload v1.0.0 installers/*.dmg installers/*.sha256 --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
