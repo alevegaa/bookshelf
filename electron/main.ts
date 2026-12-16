@@ -3,7 +3,7 @@ import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Library } from './library'
-import type { BookPatch, ExtractedMetadata } from './types'
+import type { BookPatch, CollectionDraft, ExtractedMetadata } from './types'
 
 const devUrl = process.env.VITE_DEV_SERVER_URL
 const rendererUrl = devUrl || pathToFileURL(join(__dirname, '../dist/index.html')).href
@@ -43,6 +43,11 @@ async function start() {
     callback({ cancel: !allowed })
   })
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+  ipcMain.handle('library:collections', event => { assertRenderer(event); return library.listCollections() })
+  ipcMain.handle('library:save-collection', (event, id: string | null, draft: CollectionDraft) => { assertRenderer(event); return library.saveCollection(id, draft) })
+  ipcMain.handle('library:delete-collection', (event, id: string) => { assertRenderer(event); return library.deleteCollection(id) })
+  ipcMain.handle('library:book-collections', (event, id: string, collectionIds: string[]) => { assertRenderer(event); return library.setBookCollections(id, collectionIds) })
+  ipcMain.handle('library:delete-book', (event, id: string) => { assertRenderer(event); return library.deleteBook(id) })
   ipcMain.handle('library:list', event => { assertRenderer(event); return library.list() })
   ipcMain.handle('library:import', async event => {
     assertRenderer(event)

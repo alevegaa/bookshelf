@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { basename, extname, join } from 'node:path'
 import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import type { Annotation, Book, BookPatch, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
+import type { Annotation, Book, BookPatch, Collection, CollectionDraft, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
 import { detectGenre } from './genres'
 
 const MAX_EPUB_BYTES = 100 * 1024 * 1024
@@ -14,6 +14,7 @@ const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0
 
 export class Library {
   private books: Book[] = []
+  private collections: Collection[] = []
   private pending: Promise<unknown> = Promise.resolve()
   private readonly root: string
   constructor(root: string) { this.root = root }
@@ -24,10 +25,17 @@ export class Library {
     await mkdir(join(this.root, 'covers'), { recursive: true })
     try {
       const data: unknown = JSON.parse(await readFile(this.catalog, 'utf8'))
-      if (!Array.isArray(data) || data.some(b => !b || !validId(b.id) || !formats.includes(b.format))) {
+      // Read the original array format as well as the new atomic catalog snapshot.
+      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; books?: unknown; collections?: unknown }
+      if (!state || (!Array.isArray(data) && state.version !== 2) || !Array.isArray(state.books) || state.books.some(b => !b || !validId(b.id) || !formats.includes(b.format)) || !Array.isArray(state.collections)) {
         throw new Error('El catálogo no es válido')
       }
-      this.books = data as Book[]
+      const known = new Set(state.books.map(b => b.id))
+      if (state.collections.some(c => !c || !validId(c.id) || typeof c.name !== 'string' || !c.name.trim() || !Array.isArray(c.bookIds) || c.bookIds.some((id: unknown) => !validId(id)))) {
+        throw new Error('Las colecciones del catálogo no son válidas')
+      }
+      this.books = state.books as Book[]
+      this.collections = (state.collections as Collection[]).map(c => ({ ...c, bookIds: [...new Set(c.bookIds)].filter(id => known.has(id)) }))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
@@ -44,11 +52,69 @@ export class Library {
     this.pending = next.catch(() => {})
     return next
   }
-  private async save(next: Book[]) {
+  private async save(next: Book[], collections = this.collections) {
     const temporary = this.catalog + '.tmp'
-    await writeFile(temporary, JSON.stringify(next, null, 2), 'utf8')
+    await writeFile(temporary, JSON.stringify({ version: 2, books: next, collections }, null, 2), 'utf8')
     await rename(temporary, this.catalog)
     this.books = next
+    this.collections = collections
+  }
+  listCollections(): Collection[] {
+    return this.collections.map(c => ({ ...c, bookIds: [...c.bookIds] }))
+  }
+  private findCollection(id: unknown): Collection {
+    const collection = this.collections.find(c => c.id === id)
+    if (!validId(id) || !collection) throw new Error('La colección no existe')
+    return collection
+  }
+  saveCollection(id: string | null, draft: CollectionDraft): Promise<Collection[]> {
+    return this.queue(async () => {
+      if (id !== null) this.findCollection(id)
+      const name = typeof draft?.name === 'string' ? draft.name.trim() : ''
+      if (!name || name.length > 80) throw new Error('Escribe un nombre de entre 1 y 80 caracteres.')
+      if (this.collections.some(c => c.id !== id && c.name.normalize('NFC').toLocaleLowerCase('es') === name.normalize('NFC').toLocaleLowerCase('es'))) {
+        throw new Error('Ya existe una colección con ese nombre.')
+      }
+      if (!Array.isArray(draft.bookIds)) throw new Error('La selección de libros no es válida.')
+      const known = new Set(this.books.map(b => b.id))
+      if (draft.bookIds.some(bookId => !validId(bookId) || !known.has(bookId))) throw new Error('Hay libros que ya no están en la biblioteca.')
+      const collection: Collection = { id: id ?? randomUUID(), name, bookIds: [...new Set(draft.bookIds)] }
+      await this.save(this.books, id === null ? [...this.collections, collection] : this.collections.map(c => c.id === id ? collection : c))
+      return this.listCollections()
+    })
+  }
+  deleteCollection(id: string): Promise<Collection[]> {
+    return this.queue(async () => {
+      this.findCollection(id)
+      await this.save(this.books, this.collections.filter(c => c.id !== id))
+      return this.listCollections()
+    })
+  }
+  setBookCollections(id: string, collectionIds: string[]): Promise<Collection[]> {
+    return this.queue(async () => {
+      this.find(id)
+      if (!Array.isArray(collectionIds)) throw new Error('La selección de colecciones no es válida.')
+      const selected = new Set(collectionIds)
+      for (const collectionId of selected) this.findCollection(collectionId)
+      await this.save(this.books, this.collections.map(c => ({
+        ...c, bookIds: selected.has(c.id) ? [...new Set([...c.bookIds, id])] : c.bookIds.filter(bookId => bookId !== id)
+      })))
+      return this.listCollections()
+    })
+  }
+  deleteBook(id: string): Promise<DeleteBookResult> {
+    return this.queue(async () => {
+      const book = this.find(id)
+      // Commit the removal first; a failed catalog write must not erase the file.
+      await this.save(this.books.filter(b => b.id !== id), this.collections.map(c => ({ ...c, bookIds: c.bookIds.filter(bookId => bookId !== id) })))
+      const warnings: string[] = []
+      for (const [file, description] of [[this.file(book), 'la copia local del libro'], [this.coverFile(book), 'la portada'], [this.coverFile(book) + '.tmp', 'la portada temporal']]) {
+        try { await unlink(file) } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') warnings.push('No se pudo borrar ' + description + ' del disco. El libro ya no está en la biblioteca.')
+        }
+      }
+      return { books: this.list(), collections: this.listCollections(), warnings }
+    })
   }
   import(paths: string[]): Promise<ImportResult> {
     return this.queue(async () => {

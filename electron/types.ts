@@ -33,7 +33,15 @@ export interface Book {
 export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations'>>
 export interface ExtractedMetadata { title?: string; author?: string; subjects?: string[] }
 export interface ImportResult { books: Book[]; errors: string[] }
+export interface Collection { id: string; name: string; bookIds: string[] }
+export interface CollectionDraft { name: string; bookIds: string[] }
+export interface DeleteBookResult { books: Book[]; collections: Collection[]; warnings: string[] }
 export interface LibraryApi {
+  listCollections(): Promise<Collection[]>
+  saveCollection(id: string | null, draft: CollectionDraft): Promise<Collection[]>
+  deleteCollection(id: string): Promise<Collection[]>
+  setBookCollections(id: string, collectionIds: string[]): Promise<Collection[]>
+  deleteBook(id: string): Promise<DeleteBookResult>
   listBooks(): Promise<Book[]>
   importBooks(): Promise<ImportResult>
   readBook(id: string): Promise<ArrayBuffer>

@@ -2,6 +2,11 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { LibraryApi } from './types'
 
 const api: LibraryApi = {
+  listCollections: () => ipcRenderer.invoke('library:collections'),
+  saveCollection: (id, draft) => ipcRenderer.invoke('library:save-collection', id, draft),
+  deleteCollection: id => ipcRenderer.invoke('library:delete-collection', id),
+  setBookCollections: (id, collectionIds) => ipcRenderer.invoke('library:book-collections', id, collectionIds),
+  deleteBook: id => ipcRenderer.invoke('library:delete-book', id),
   listBooks: () => ipcRenderer.invoke('library:list'),
   importBooks: () => ipcRenderer.invoke('library:import'),
   readBook: id => ipcRenderer.invoke('library:read', id),

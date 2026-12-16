@@ -2,7 +2,13 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.3.4
+## Versión 0.4.0
+
+- Colecciones personalizadas: crea grupos con tu propio nombre para sagas, temarios o cualquier selección de libros. Desde la barra lateral, pulsa el icono de carpeta con un +, escribe el nombre y selecciona varios libros (o crea la colección vacía). Abre una colección y pulsa **Gestionar** para cambiar el nombre, añadir o quitar libros, o eliminar solo la colección. Un libro puede pertenecer a varias colecciones.
+- En los tres puntos de cada libro, selecciona las colecciones a las que pertenece o pulsa **Eliminar de la biblioteca**. Esta última acción requiere confirmación: elimina su entrada, progreso, notas, marcadores, asociaciones y copia local, pero conserva el archivo original que importaste.
+- El catálogo anterior se lee automáticamente. Al guardar cambios, se convierte al formato versionado que incluye las colecciones, sin perder los libros ni el progreso. Las versiones anteriores a 0.4.0 no reconocen el formato nuevo.
+
+### Mejoras anteriores
 
 - Se elimina la barra de desplazamiento de la biblioteca mientras el lector está abierto. Los PDF ajustados a página completa no muestran barras de desplazamiento al 100 %; el desplazamiento interior sigue disponible al ampliar o utilizar otros modos de ajuste.
 - Interfaz oscura con acentos blancos y grises neutros en los menús, controles, botones y barras de progreso. Los temas de página y los colores de subrayado se mantienen.
@@ -42,7 +48,7 @@ Para generar un PDF de prueba de 420 MiB sin guardar archivos binarios en Git: `
 
 ## Datos locales
 
-Electron guarda los libros en `library/books`, las portadas en `library/covers` y el catálogo, con el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. Los originales no se borran. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
+Electron guarda los libros en `library/books`, las portadas en `library/covers` y el catálogo, con las colecciones, el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. Eliminar un libro borra la copia gestionada y su portada, no el archivo de origen. Si el sistema operativo impide borrar algún archivo, se muestra un aviso. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
 
 El proceso principal controla el acceso a los archivos con IPC limitado y valida los identificadores. Se bloquean las solicitudes HTTP/HTTPS externas y los scripts de los EPUB. Usa archivos de fuentes de confianza.
 
@@ -52,4 +58,4 @@ El proceso principal controla el acceso a los archivos con IPC limitado y valida
 - Los PDF escaneados sin capa de texto se pueden leer y marcar, pero no permiten buscar ni subrayar palabras; no hay OCR. Sus páginas conservan los colores originales del documento.
 - La extracción de metadatos depende de los campos que el archivo contiene; no se consulta Internet. La clasificación automática solo asigna géneros reconocidos.
 - La búsqueda muestra hasta 200 coincidencias. Las vistas dobles dependen del espacio de lectura disponible.
-- Las colecciones, SQLite, las copias de seguridad y los instaladores verificados quedan pendientes.
+- SQLite, las copias de seguridad y los instaladores verificados quedan pendientes.
