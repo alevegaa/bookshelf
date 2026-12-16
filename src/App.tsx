@@ -138,10 +138,10 @@ export default function App() {
     }finally{metadataTasks.delete(book.id)}
   }
   useEffect(()=>{
-    if(!api||loading||importing||readingId)return
+    if(!api||loading||importing||readingId||settings)return
     const next=books.find(book=>!book.metadataScanned&&!metadataTasks.has(book.id)&&!deletedBooks.current.has(book.id))
     if(next)void extract(next)
-  },[books,api,loading,importing,readingId,selectedId])
+  },[books,api,loading,importing,readingId,selectedId,settings])
   const refresh=async(book:Book)=>{setMetadataBusy(true);try{await extract(book,true)}finally{setMetadataBusy(false)}}
   const chooseCover=async(book:Book)=>{if(!api)return;setMetadataBusy(true);try{const result=await api.chooseCover(book.id);if(result)replaceBook(result)}catch(err){setError(err instanceof Error?err.message:'No se pudo cambiar la portada.')}finally{setMetadataBusy(false)}}
   const selectCollection=(id:string)=>{
@@ -199,7 +199,7 @@ export default function App() {
         {collections.map(c=><button key={c.id} title={c.name} className={'nav-item collection-nav-item '+(collectionId===c.id?'active':'')} disabled={removeBusy} onClick={()=>selectCollection(c.id)}><Folder size={17}/><span className="collection-nav-name">{c.name}</span><span>{c.bookIds.length}</span></button>)}
         {!collections.length&&<button className="collection-empty-link" disabled={!api||loading||importing||removing||removeBusy} onClick={()=>setCollectionEditor({initialIds:[]})}><Plus size={14}/> Crear colección</button>}
       </nav>
-      <button className="nav-item" disabled={!api||importing||loading||removeBusy||!!readingId} onClick={()=>setSettings(true)}><Settings2 size={17}/> Configuración</button>
+      <button className="nav-item" disabled={!api||importing||loading||removeBusy||!!readingId||!!selectedId||!!journalId||!!collectionEditor||metadataTasks.size>0} onClick={()=>setSettings(true)}><Settings2 size={17}/> Configuración</button>
       <div className="sidebar-bottom"><div className="storage-icon"><BookOpen size={17}/></div><div><strong>Tu biblioteca</strong><small>Almacenamiento local</small></div><span className="online-dot"/></div>
     </aside>
     <main className="main">
