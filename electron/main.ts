@@ -6,7 +6,7 @@ import { Library } from './library'
 import type { BookPatch, CollectionDraft, ExtractedMetadata } from './types'
 
 const devUrl = !app.isPackaged && process.env.VITE_DEV_SERVER_URL === 'http://127.0.0.1:5173' ? process.env.VITE_DEV_SERVER_URL : undefined
-const rendererUrl = devUrl || pathToFileURL(join(__dirname, '../dist/index.html')).href
+const rendererUrl = new URL(devUrl || pathToFileURL(join(__dirname, '../dist/index.html')).href).href
 let mainWindow: BrowserWindow | null = null
 
 function assertRenderer(event: IpcMainInvokeEvent) {
