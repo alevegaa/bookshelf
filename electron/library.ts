@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { basename, extname, join, relative, isAbsolute, sep } from 'node:path'
-import { cp, copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
+import { basename, extname, join, relative, isAbsolute, sep, dirname } from 'node:path'
+import { cp, copyFile, lstat, realpath, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
 import type { Annotation, Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft, ComicPage, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
 import { journalLimits, emptyJournal, isBookRating } from './types'
 import { detectGenre } from './genres'
@@ -61,6 +61,56 @@ export class Library {
         await rm(destination, {recursive: true, force: true}).catch(() => {})
         throw error
       }
+    })
+  }
+  restoreBackup(source: string): Promise<string> {
+    return this.queue(async () => {
+      const actual = await realpath(source)
+      const root = await realpath(this.root)
+      const inside = (a: string, b: string) => { const r = relative(a,b); return !r || (!isAbsolute(r) && r !== '..' && !r.startsWith('..'+sep)) }
+      if (inside(root,actual) || inside(actual,root)) throw new Error('Selecciona una copia externa a la biblioteca actual.')
+      const staging = join(dirname(root), 'library-restore-' + randomUUID())
+      const previous = join(dirname(root), 'library-before-restore-' + randomUUID())
+      const regular = async (path: string, directory = false) => {
+        const info = await lstat(path)
+        if (info.isSymbolicLink() || !(directory ? info.isDirectory() : info.isFile())) throw new Error('La copia contiene archivos o enlaces no válidos.')
+        return info
+      }
+      await mkdir(staging)
+      try {
+        const catalog = join(actual,'catalog.json')
+        if ((await regular(catalog)).size > 32*1024*1024) throw new Error('Catálogo demasiado grande.')
+        await copyFile(catalog,join(staging,'catalog.json'),constants.COPYFILE_EXCL)
+        const candidate = new Library(staging)
+        await candidate.init()
+        const ids = new Set<string>()
+        for (const book of candidate.books) {
+          if (ids.has(book.id) || typeof book.title !== 'string' || typeof book.author !== 'string' || typeof book.genre !== 'string' || !statuses.includes(book.status) || typeof book.favorite !== 'boolean' || !Number.isFinite(book.progress) || book.progress < 0 || book.progress > 100) throw new Error('Datos de libro no válidos.')
+          ids.add(book.id)
+          const name = book.id+'.'+book.format
+          await regular(join(actual,'books'),true)
+          const input = join(actual,'books',name)
+          const size = (await regular(input)).size
+          if (!size || size > limitFor(book.format)) throw new Error('Tamaño de libro no válido.')
+          await copyFile(input,candidate.file(book),constants.COPYFILE_EXCL)
+          await regular(join(actual,'covers'),true)
+          const cover = join(actual,'covers',book.id+'.cover')
+          try {
+            if ((await regular(cover)).size > 20*1024*1024) throw new Error('Portada demasiado grande.')
+            await copyFile(cover,candidate.coverFile(book),constants.COPYFILE_EXCL)
+          } catch(error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
+          if (book.format === 'cbr') {
+            book.comicPages = await extractComic(candidate.file(book),candidate.comicDirectory(book))
+          }
+        }
+        await writeFile(candidate.catalog,JSON.stringify({version:2,books:candidate.books,collections:candidate.collections},null,2))
+        await rename(root,previous)
+        try { await rename(staging,root) }
+        catch(error) { await rename(previous,root); throw error }
+        this.books = candidate.books
+        this.collections = candidate.collections
+        return previous
+      } finally { await rm(staging,{recursive:true,force:true}).catch(()=>{}) }
     })
   }
   list(): Book[] { return this.books.map(b => ({ ...b })) }
