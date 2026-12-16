@@ -5,12 +5,12 @@ import { pathToFileURL } from 'node:url'
 import { Library } from './library'
 import type { BookPatch, CollectionDraft, ExtractedMetadata } from './types'
 
-const devUrl = process.env.VITE_DEV_SERVER_URL
+const devUrl = !app.isPackaged && process.env.VITE_DEV_SERVER_URL === 'http://127.0.0.1:5173' ? process.env.VITE_DEV_SERVER_URL : undefined
 const rendererUrl = devUrl || pathToFileURL(join(__dirname, '../dist/index.html')).href
 let mainWindow: BrowserWindow | null = null
 
 function assertRenderer(event: IpcMainInvokeEvent) {
-  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame || event.senderFrame.url !== rendererUrl) {
     throw new Error('Origen IPC no autorizado')
   }
 }
@@ -21,13 +21,15 @@ function createWindow() {
     backgroundColor: '#10141c', title: 'BookShelf', autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true
+      contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, webviewTag: false, allowRunningInsecureContent: false
     }
   })
   mainWindow = win
   win.setMenuBarVisibility(false)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event, url) => { if (url !== rendererUrl) event.preventDefault() })
+  win.webContents.on('will-attach-webview', event => event.preventDefault())
+  win.webContents.on('will-redirect', event => event.preventDefault())
   win.on('closed', () => { if (mainWindow === win) mainWindow = null })
   void win.loadURL(rendererUrl)
 }
@@ -42,6 +44,8 @@ async function start() {
     const allowed = !!devUrl && new URL(details.url).origin === new URL(devUrl).origin
     callback({ cancel: !allowed })
   })
+  session.defaultSession.setPermissionCheckHandler(() => false)
+  session.defaultSession.on('will-download', event => event.preventDefault())
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   ipcMain.handle('library:collections', event => { assertRenderer(event); return library.listCollections() })
   ipcMain.handle('library:save-collection', (event, id: string | null, draft: CollectionDraft) => { assertRenderer(event); return library.saveCollection(id, draft) })
