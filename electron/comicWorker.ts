@@ -18,9 +18,14 @@ async function run(){
   const list=extractor.getFileList()
   if(list.arcHeader.flags.volume||list.arcHeader.flags.headerEncrypted)throw new Error('Los CBR cifrados o divididos en varios volúmenes no son compatibles.')
   const images:{name:string;size:number}[]=[]
-  let total=0,entries=0
+  let total=0,entries=0,archiveTotal=0
   for(const entry of list.fileHeaders){
     if(++entries>12000)throw new Error('El CBR contiene demasiadas entradas.')
+    if (!entry.flags.directory) {
+      if (!Number.isSafeInteger(entry.unpSize) || entry.unpSize < 0) throw new Error('Tamaño de entrada CBR no válido.')
+      archiveTotal += entry.unpSize
+      if (archiveTotal > MAX_COMIC_EXPANDED_BYTES) throw new Error('El contenido total del CBR supera los 2 GB descomprimidos.')
+    }
     const parts=entry.name.replace(/\\/g,'/').split('/')
     if(entry.flags.directory||parts.some(part=>part.startsWith('.')||part.toLowerCase()==='__macosx')||! /\.(jpe?g|png|webp|gif)$/i.test(entry.name))continue
     if(entry.flags.encrypted)throw new Error('El CBR contiene páginas protegidas por contraseña.')
