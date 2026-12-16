@@ -2,9 +2,11 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.3.2
+## Versión 0.3.3
 
 - Interfaz oscura con acentos blancos y grises neutros en los menús, controles, botones y barras de progreso. Los temas de página y los colores de subrayado se mantienen.
+- Navegación con un clic o toque en los laterales del área de lectura (izquierda: anterior; derecha: siguiente). La cápsula flotante de progreso aparece al mover el puntero y se oculta tras 1,6 segundos de inactividad. Las flechas del teclado siguen disponibles; el salto de página PDF se sitúa arriba.
+- PDF de hasta 1 GB: lectura local por rangos para evitar enviar el documento entero al proceso de interfaz. Se añade el género Oposiciones.
 - Importación y lectura integrada de EPUB y PDF sin DRM; reanudación, progreso y favoritos.
 - Extracción local automática del título, autor, género (si está disponible) y portada de los EPUB. Para los PDF se consultan los metadatos y se genera una miniatura de la primera página.
 - Portadas propias en JPG, PNG y WebP, edición del título y autor, géneros predefinidos y personalizados. Un clic en la portada abre el libro; los tres puntos abren los detalles. La extracción automática también se aplica paulatinamente a los libros ya importados; respeta los cambios manuales y portadas propias. «Extraer del archivo» permite volver a detectar los campos disponibles.
@@ -24,7 +26,7 @@ npm run desktop
 
 Para actualizar una copia existente, cierra la aplicación y ejecuta `git pull`, `npm install` y `npm run desktop`.
 
-Pulsa **Añadir libros**, selecciona un EPUB/PDF sin DRM y después **Leer**. Usa las flechas del teclado o los botones de navegación. Cierra el lector con **Biblioteca** y continúa después con **Continuar lectura**.
+Pulsa **Añadir libros**, selecciona un EPUB/PDF sin DRM y después **Leer**. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. Cierra el lector con **Biblioteca** y continúa después con **Continuar lectura**.
 
 ## Comprobar y compilar
 
@@ -32,6 +34,8 @@ Pulsa **Añadir libros**, selecciona un EPUB/PDF sin DRM y después **Leer**. Us
 npm test
 npm run build
 ```
+
+Para generar un PDF de prueba de 420 MiB sin guardar archivos binarios en Git: `python tests/make-fixtures.py --large`.
 
 `npm run dev` muestra una vista previa de la interfaz sin acceso a los archivos. Para usar la biblioteca y los lectores, ejecuta la aplicación de escritorio.
 
@@ -43,7 +47,7 @@ El proceso principal controla el acceso a los archivos con IPC limitado y valida
 
 ## Límites actuales
 
-- EPUB y PDF sin DRM; archivos individuales de hasta 100 MB. Los archivos dañados o cifrados pueden no abrirse.
+- EPUB y PDF sin DRM; EPUB de hasta 100 MB y PDF de hasta 1 GB (1024 MiB). La memoria y velocidad dependen de la complejidad del PDF, sus imágenes y páginas. Los archivos dañados o cifrados pueden no abrirse.
 - Los PDF escaneados sin capa de texto se pueden leer y marcar, pero no permiten buscar ni subrayar palabras; no hay OCR. Sus páginas conservan los colores originales del documento.
 - La extracción de metadatos depende de los campos que el archivo contiene; no se consulta Internet. La clasificación automática solo asigna géneros reconocidos.
 - La búsqueda muestra hasta 200 coincidencias. Las vistas dobles dependen del espacio de lectura disponible.

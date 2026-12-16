@@ -81,9 +81,8 @@ export default function App() {
     if(!api||metadataTasks.has(book.id))return
     metadataTasks.add(book.id)
     try{
-      const data=await api.readBook(book.id)
       let extracted
-      try { extracted=await inspectBook(book,data) } catch(err) {
+      try { extracted=await inspectBook(book) } catch(err) {
         if(force)throw err
         extracted={metadata:{},cover:null}
       }

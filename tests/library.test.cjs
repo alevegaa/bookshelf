@@ -74,3 +74,42 @@ test('extracts metadata without losing manual changes, stores covers and annotat
   assert.equal(await reopened.readCover(id),'data:image/png;base64,'+png.toString('base64'))
   await assert.rejects(reopened.customCover(id,file))
 })
+
+test('imports PDFs over 400 MiB and restricts access to bounded ranges', async t => {
+  const { open } = require('node:fs/promises')
+  const { standardGenres, detectGenre } = require('../dist-electron/genres.js')
+  assert(standardGenres.includes('Oposiciones'))
+  assert.equal(detectGenre(['Temario de oposiciones']),'Oposiciones')
+  const root = await mkdtemp(path.join(os.tmpdir(), 'bookshelf-large-'))
+  t.after(() => rm(root,{recursive:true,force:true}))
+  const filename=path.join(root,'temario.pdf')
+  const length=420*1024*1024
+  const head=Buffer.from('%PDF-1.4\n')
+  const tail=Buffer.from('%%EOF')
+  const file=await open(filename,'w')
+  try {
+    await file.write(head,0,head.length,0)
+    await file.write(tail,0,tail.length,length-tail.length)
+  } finally { await file.close() }
+  const tooLarge=path.join(root,'too-large.pdf')
+  const limitFile=await open(tooLarge,'w')
+  try {
+    await limitFile.write(head)
+    await limitFile.truncate(1024*1024*1024+1)
+  } finally { await limitFile.close() }
+  const library=new Library(path.join(root,'data'))
+  await library.init()
+  const {books,errors}=await library.import([filename,tooLarge])
+  assert.equal(books.length,1)
+  assert.equal(errors.length,1)
+  assert.match(errors[0],/1 GB/)
+  const id=books[0].id
+  assert.equal(await library.pdfSize(id),length)
+  assert.deepEqual(Buffer.from(await library.readPdfRange(id,0,head.length)),head)
+  assert.deepEqual(Buffer.from(await library.readPdfRange(id,length-tail.length,length)),tail)
+  await assert.rejects(library.read(id),/bloques/)
+  for(const [begin,end] of [[-1,2],[1,1],[0,4*1024*1024+1],[length-1,length+1],[0,1.5]]) {
+    await assert.rejects(library.readPdfRange(id,begin,end))
+  }
+  await assert.rejects(library.readPdfRange('../temario.pdf',0,1))
+})

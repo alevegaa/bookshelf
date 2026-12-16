@@ -3,9 +3,11 @@ import ePub, { EpubCFI } from 'epubjs'
 import type { Rendition, Location as EpubLocation, NavItem, Contents } from 'epubjs'
 import type { Annotation, Book } from '../../electron/types'
 import { emptyControls, highlightColors } from './model'
-import type { ControlsRef, ReaderSettings, SavePosition, SearchHit, TextSelection, Theme } from './model'
+import { attachPageGestures } from './pageGestures'
+import { ReaderProgress } from './ReaderProgress'
+import type { ControlsRef, ReaderSettings, SavePosition, SearchHit, TextSelection, Theme, ReaderPageUi } from './model'
 
-interface Props {
+interface Props extends ReaderPageUi {
   book:Book;data:ArrayBuffer;settings:ReaderSettings;tocOpen:boolean;controls:ControlsRef;onPosition:SavePosition
   annotations:Annotation[];onSelection:(selection:TextSelection)=>void;onEscape:()=>void
 }
@@ -63,8 +65,11 @@ async function searchEpub(data:ArrayBuffer,query:string,signal:AbortSignal):Prom
     return result
   }finally{if(timer)clearTimeout(timer);try{publication.destroy()}catch{/* unreadable archive */}}
 }
-export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annotations,onSelection,onEscape}:Props){
+export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annotations,onSelection,onEscape,progress,progressVisible,onActivity,onPageInfo}:Props){
   const host=useRef<HTMLDivElement>(null)
+  const surface=useRef<HTMLDivElement>(null)
+  const activity=useRef(onActivity);activity.current=onActivity
+  const pageInfo=useRef(onPageInfo);pageInfo.current=onPageInfo
   const renditionRef=useRef<Rendition|null>(null)
   const prefs=useRef(settings);prefs.current=settings
   const save=useRef(onPosition);save.current=onPosition
@@ -79,7 +84,6 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
   const [activeIndex,setActiveIndex]=useState(-1)
   const [ready,setReady]=useState(false)
   const [error,setError]=useState('')
-  const [page,setPage]=useState('')
   const busy=useRef(false)
   const layoutPrefs=useRef<ReaderSettings>()
   const layoutAnchor=useRef<string>()
@@ -130,12 +134,14 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
       const start=location.start
       const fraction=locationsReady?publication.locations.percentageFromCfi(start.cfi):(start.index+(Math.max(1,start.displayed?.page||1)-1)/Math.max(1,start.displayed?.total||1))/totalChapters
       const percent=location.atEnd?100:Math.min(99,Math.max(0,Math.round((Number.isFinite(fraction)?fraction:0)*100)))
-      setPage('Página '+(start.displayed?.page||1)+' de '+(start.displayed?.total||1)+' en el capítulo')
+      pageInfo.current({current:start.displayed?.page||1,total:start.displayed?.total||1,chapter:true})
       updateIndex(location)
       save.current({location:{kind:'epub',cfi:start.cfi},progress:percent,status:percent===100?'Leído':'En lectura'})
     }
     const turn=async(direction:-1|1)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;try{await(direction===-1?rendition.prev():rendition.next())}catch(err){fail(err)}finally{busy.current=false}}
     const go=async(target:string)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;try{await rendition.display(target)}catch(err){fail(err)}finally{busy.current=false}}
+    const gestures={surface:()=>surface.current,paper:()=>host.current?.getBoundingClientRect()||null,activity:()=>activity.current(),turn:(direction:-1|1)=>void turn(direction)}
+    const detach=surface.current?attachPageGestures(surface.current,gestures):()=>{}
     controls.current={next:direction=>void turn(direction),jump:location=>{if(location.kind==='epub')void go(location.cfi)},search:(query,signal)=>searchEpub(data,query,signal)}
     const resize=new ResizeObserver(()=>{if(rendition&&latestRef.current&&!busy.current&&element.clientWidth>0&&element.clientHeight>0)rendition.resize(element.clientWidth,element.clientHeight)})
     resize.observe(element)
@@ -155,6 +161,7 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
         layoutPrefs.current=prefs.current
         rendition.hooks.content.register((contents:Contents)=>{
           applyStyle(contents,prefs.current)
+          attachPageGestures(contents.document,{...gestures,frame:()=>contents.window.frameElement})
           contents.document.addEventListener('keydown',(event:KeyboardEvent)=>{
             if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();void turn(event.key==='ArrowLeft'?-1:1)}
             if(event.key==='Escape'){event.preventDefault();escape.current()}
@@ -175,7 +182,7 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
       }catch(err){fail(err)}
     }
     void open()
-    return()=>{disposed=true;cancelReflow();if(timer)clearTimeout(timer);resize.disconnect();controls.current={...emptyControls};renditionRef.current=null;renderedMarks.current.clear();latestRef.current=undefined;try{publication.destroy()}catch{/* incomplete archive */}element.replaceChildren()}
+    return()=>{disposed=true;detach();cancelReflow();if(timer)clearTimeout(timer);resize.disconnect();controls.current={...emptyControls};renditionRef.current=null;renderedMarks.current.clear();latestRef.current=undefined;try{publication.destroy()}catch{/* incomplete archive */}element.replaceChildren()}
   },[data,controls])
   useLayoutEffect(()=>{
     const rendition=renditionRef.current
@@ -215,11 +222,11 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
   }
   return <div className="epub-layout">
     {tocOpen&&<aside className="reader-toc"><h3>Índice</h3>{items.length?items.map((item,index)=><button key={index} className={index===activeIndex?'current':''} aria-current={index===activeIndex?'location':undefined} style={{paddingLeft:12+Math.min(item.depth,5)*12}} onClick={()=>goto(item.href)}>{item.label}</button>):<p>No hay índice disponible.</p>}</aside>}
-    <div className="epub-surface" style={{padding:settings.margin+'px '+settings.margin+'px 0'}}>
+    <div ref={surface} className="epub-surface" style={{padding:settings.margin+'px'}}>
       {error&&<div className="reader-message reader-overlay" role="alert"><h2>No se pudo leer el EPUB</h2><p>{error}</p></div>}
       {!error&&!ready&&<div className="reader-message reader-overlay" role="status">Preparando el EPUB…</div>}
       <div className="epub-page" ref={host} aria-label="Contenido del libro" style={{maxWidth:settings.spread?settings.pageWidth*1.6:settings.pageWidth}}/>
-      <div className="reader-page-label" aria-live="polite">{ready&&!error?page||'\u00a0':'\u00a0'}</div>
+      {ready&&!error&&<ReaderProgress progress={progress} visible={progressVisible}/>}
     </div>
   </div>
 }

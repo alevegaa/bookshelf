@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { getDocument, GlobalWorkerOptions, TextLayer } from 'pdfjs-dist'
+import { TextLayer } from 'pdfjs-dist'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { openLocalPdf } from '../localPdf'
 import type { Annotation, Book, PageRect } from '../../electron/types'
 import { emptyControls, highlightColors } from './model'
-import type { ControlsRef, ReaderSettings, SavePosition, SearchHit, TextSelection } from './model'
-GlobalWorkerOptions.workerSrc=workerUrl
+import { attachPageGestures } from './pageGestures'
+import { ReaderProgress } from './ReaderProgress'
+import type { ControlsRef, ReaderSettings, SavePosition, SearchHit, TextSelection, ReaderPageUi } from './model'
 
-interface Props {
-  book:Book;data:ArrayBuffer;settings:ReaderSettings;controls:ControlsRef;onPosition:SavePosition;annotations:Annotation[];onSelection:(selection:TextSelection)=>void
+interface Props extends ReaderPageUi {
+  book:Book;settings:ReaderSettings;controls:ControlsRef;onPosition:SavePosition;annotations:Annotation[];onSelection:(selection:TextSelection)=>void
 }
 type Size={width:number;height:number}
 function PdfPage({pdf,page,size,settings,annotations,onSelection,onRendered}:{pdf:PDFDocumentProxy;page:number;size:Size;settings:ReaderSettings;annotations:Annotation[];onSelection:(selection:TextSelection)=>void;onRendered:()=>void}){
@@ -94,8 +95,9 @@ async function searchPdf(pdf:PDFDocumentProxy,query:string,signal:AbortSignal):P
   }
   return result
 }
-export function PdfReader({book,data,settings,controls,onPosition,annotations,onSelection}:Props){
+export function PdfReader({book,settings,controls,onPosition,annotations,onSelection,progress,progressVisible,onActivity,onPageInfo}:Props){
   const viewportRef=useRef<HTMLDivElement>(null)
+  const activity=useRef(onActivity);activity.current=onActivity
   const [pdf,setPdf]=useState<PDFDocumentProxy>()
   const initialPage=useRef(book.location?.kind==='pdf'?book.location.page:1)
   const [page,setPage]=useState(initialPage.current)
@@ -113,11 +115,27 @@ export function PdfReader({book,data,settings,controls,onPosition,annotations,on
     observer.observe(element);return()=>observer.disconnect()
   },[])
   useEffect(()=>{
+    const element=viewportRef.current
+    if(!element)return
+    return attachPageGestures(element,{
+      surface:()=>element,
+      paper:()=>{
+        const sheets=element.querySelectorAll('.pdf-sheet')
+        if(!sheets.length)return null
+        const first=sheets[0].getBoundingClientRect(),last=sheets[sheets.length-1].getBoundingClientRect()
+        return new DOMRect(first.left,first.top,last.right-first.left,Math.max(first.height,last.height))
+      },
+      activity:()=>activity.current(),
+      turn:direction=>controls.current.next(direction)
+    })
+  },[controls])
+  useEffect(()=>{if(pdf)onPageInfo({current:page,total:pdf.numPages})},[pdf,page,onPageInfo])
+  useEffect(()=>{
     let active=true
-    const task=getDocument({data:new Uint8Array(data.slice(0)),isEvalSupported:false,enableXfa:false})
+    const task=openLocalPdf(book.id)
     task.promise.then(value=>{if(active){setPage(Math.min(value.numPages,initialPage.current));setPdf(value)}}).catch(err=>{if(active)setError(err instanceof Error?err.message:'PDF no compatible o protegido.')})
     return()=>{active=false;void task.destroy().catch(()=>{})}
-  },[data])
+  },[book.id])
   useEffect(()=>{
     if(!pdf)return
     controls.current={
@@ -140,6 +158,6 @@ export function PdfReader({book,data,settings,controls,onPosition,annotations,on
     <div ref={viewportRef} className="pdf-viewport">
       {error?<div className="reader-message" role="alert"><h2>No se pudo leer el PDF</h2><p>{error}</p></div>:!pdf?<div className="reader-message" role="status">Cargando PDF…</div>:<div className="pdf-spread">{pages.map((p,index)=><PdfPage key={p} pdf={pdf} page={p} size={{width:(size.width-(pages.length-1)*16)/pages.length,height:size.height}} settings={settings} annotations={annotations} onSelection={onSelection} onRendered={index===0?onRendered:()=>{}}/>)}</div>}
     </div>
-    {pdf&&!error&&<div className="reader-page-label"><label>Ir a la página <input type="number" min={1} max={pdf.numPages} value={page} onChange={event=>{const n=Number(event.target.value);if(Number.isInteger(n)&&n>=1&&n<=pdf.numPages)setPage(n)}}/></label> de {pdf.numPages}{pages.length===2?' · Vista doble':''}</div>}
+    {pdf&&!error&&<ReaderProgress progress={progress} visible={progressVisible}/>}
   </div>
 }

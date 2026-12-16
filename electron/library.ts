@@ -4,7 +4,10 @@ import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile } from
 import type { Annotation, Book, BookPatch, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
 import { detectGenre } from './genres'
 
-const MAX_BYTES = 100 * 1024 * 1024
+const MAX_EPUB_BYTES = 100 * 1024 * 1024
+const MAX_PDF_BYTES = 1024 * 1024 * 1024
+const MAX_RANGE_BYTES = 4 * 1024 * 1024
+const limitFor = (format: Format) => format === 'pdf' ? MAX_PDF_BYTES : MAX_EPUB_BYTES
 const statuses = ['Pendiente', 'En lectura', 'Leído']
 const formats = ['epub', 'pdf']
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)
@@ -57,7 +60,8 @@ export class Library {
           const format = extname(name).slice(1).toLowerCase() as Format
           if (!formats.includes(format)) throw new Error('Formato no admitido')
           const info = await stat(path)
-          if (!info.isFile() || info.size === 0 || info.size > MAX_BYTES) throw new Error('El archivo está vacío o supera los 100 MB')
+          if (!info.isFile() || info.size === 0) throw new Error('El archivo está vacío o no es un archivo válido')
+          if (info.size > limitFor(format)) throw new Error('El archivo supera el límite de '+(format === 'pdf' ? '1 GB para PDF' : '100 MB para EPUB'))
           const handle = await open(path, 'r')
           const header = Buffer.alloc(1024)
           let bytesRead: number
@@ -85,8 +89,36 @@ export class Library {
     const book = this.find(id)
     const path = this.file(book)
     const info = await stat(path)
-    if (info.size > MAX_BYTES) throw new Error('El libro supera el límite de tamaño')
+    if (info.size > MAX_EPUB_BYTES) throw new Error(book.format === 'pdf' ? 'Este PDF debe abrirse mediante lectura por bloques' : 'El EPUB supera el límite de 100 MB')
     return Uint8Array.from(await readFile(path)).buffer
+  }
+  // Large PDFs are read exclusively by ID and in bounded byte ranges.
+  // Never send an entire hundreds-of-MB document over Electron IPC.
+  async pdfSize(id: string): Promise<number> {
+    const book = this.find(id)
+    if (book.format !== 'pdf') throw new Error('El documento no es PDF')
+    const info = await stat(this.file(book))
+    if (!info.isFile() || !info.size || info.size > MAX_PDF_BYTES) throw new Error('PDF fuera del límite de 1 GB')
+    return info.size
+  }
+  async readPdfRange(id: string, begin: number, end: number): Promise<ArrayBuffer> {
+    if (!Number.isSafeInteger(begin) || !Number.isSafeInteger(end) || begin < 0 || end <= begin || end - begin > MAX_RANGE_BYTES) {
+      throw new Error('Rango de lectura no válido')
+    }
+    const size = await this.pdfSize(id)
+    if (end > size) throw new Error('Rango fuera del documento')
+    const book = this.find(id)
+    const handle = await open(this.file(book), 'r')
+    const bytes = new Uint8Array(end - begin)
+    try {
+      let offset = 0
+      while (offset < bytes.length) {
+        const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset, begin + offset)
+        if (!bytesRead) throw new Error('Lectura incompleta del PDF')
+        offset += bytesRead
+      }
+      return bytes.buffer
+    } finally { await handle.close() }
   }
   private coverFile(book: Book) { return join(this.root, 'covers', book.id + '.cover') }
   private async writeCover(book: Book, bytes: Buffer, source: 'automatic' | 'custom') {

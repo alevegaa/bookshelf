@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, BookOpen, ListTree, Search, Bookmark, Highlighter, SlidersHorizontal, Maximize, Minimize, Trash2, X, StickyNote } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Minus, Plus, BookOpen, ListTree, Search, Bookmark, Highlighter, SlidersHorizontal, Maximize, Minimize, Trash2, X, StickyNote } from 'lucide-react'
 import type { Annotation, Book, BookPatch, HighlightColor, Location } from '../../electron/types'
 import { EpubReader } from './EpubReader'
 import { PdfReader } from './PdfReader'
 import { ReaderSettingsPanel } from './ReaderSettingsPanel'
 import { colorNames, defaults, emptyControls, highlightColors } from './model'
-import type { ReaderSettings, SearchHit, TextSelection } from './model'
+import type { ReaderSettings, SearchHit, TextSelection, PageInfo } from './model'
 import './reader.css'
 
 export interface ReaderProps { book:Book; onPosition:(patch:BookPatch)=>void; onClose:()=>void }
@@ -24,6 +24,19 @@ function loadSettings(): ReaderSettings {
     }
   }catch{return defaults}
 }
+function PdfPageJump({info,jump}:{info:PageInfo;jump:(page:number)=>void}){
+  const [editing,setEditing]=useState(false)
+  const [draft,setDraft]=useState('')
+  const editingRef=useRef(false)
+  const submit=(value:string)=>{
+    if(!editingRef.current)return
+    editingRef.current=false
+    setEditing(false)
+    const page=Number(value)
+    if(Number.isInteger(page)&&page>=1&&page<=info.total)jump(page)
+  }
+  return <label className="reader-page-jump" title="Ir a la página"><input aria-label="Ir a la página" type="number" min={1} max={info.total} value={editing?draft:String(info.current)} onFocus={()=>{editingRef.current=true;setDraft(String(info.current));setEditing(true)}} onChange={event=>setDraft(event.currentTarget.value)} onBlur={event=>submit(event.currentTarget.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();submit(event.currentTarget.value);event.currentTarget.blur()}}}/><span> / {info.total}</span></label>
+}
 export function Reader({book,onPosition,onClose}:ReaderProps) {
   const [data,setData]=useState<ArrayBuffer>()
   const [error,setError]=useState('')
@@ -33,6 +46,15 @@ export function Reader({book,onPosition,onClose}:ReaderProps) {
   const [settingsOpen,setSettingsOpen]=useState(false)
   const [focus,setFocus]=useState(false)
   const [progress,setProgress]=useState(book.progress)
+  const [pageInfo,setPageInfo]=useState<PageInfo>()
+  const [progressVisible,setProgressVisible]=useState(false)
+  const idleTimer=useRef<ReturnType<typeof setTimeout>>()
+  const activity=useCallback(()=>{
+    setProgressVisible(true)
+    clearTimeout(idleTimer.current)
+    idleTimer.current=setTimeout(()=>setProgressVisible(false),1600)
+  },[])
+  useEffect(()=>()=>clearTimeout(idleTimer.current),[])
   const [position,setPosition]=useState<Location|undefined>(book.location)
   const [marks,setMarks]=useState<Annotation[]>(book.annotations||[])
   const marksRef=useRef(marks)
@@ -63,9 +85,9 @@ export function Reader({book,onPosition,onClose}:ReaderProps) {
   useEffect(()=>{
     let active=true
     if(!window.bookshelf){setError('Abre BookShelf como aplicación de escritorio para leer tus archivos.');return}
-    window.bookshelf.readBook(book.id).then(value=>{if(active)setData(value)}).catch(err=>{if(active)setError(err instanceof Error?err.message:'No se pudo abrir el libro')})
+    if(book.format==='epub')window.bookshelf.readBook(book.id).then(value=>{if(active)setData(value)}).catch(err=>{if(active)setError(err instanceof Error?err.message:'No se pudo abrir el libro')})
     return()=>{active=false;searchAbort.current?.abort();void window.bookshelf?.setFullScreen?.(false).catch(()=>{})}
-  },[book.id])
+  },[book.id,book.format])
   useEffect(()=>{
     if(persistedSettings.current===settings)return
     persistedSettings.current=settings
@@ -118,12 +140,13 @@ export function Reader({book,onPosition,onClose}:ReaderProps) {
   return <section className={'reader-shell theme-'+settings.theme+' texture-'+settings.texture+(focus?' reader-focus':'')}>
     {!focus&&<header className="reader-top">
       <button className="reader-button" onClick={onClose}><ArrowLeft size={18}/> <span>Biblioteca</span></button>
-      <div className="reader-heading"><BookOpen size={18}/><div><strong>{book.title}</strong><small>{book.format.toUpperCase()} · {book.author}</small></div></div>
+      <div className="reader-heading"><BookOpen size={18}/><div><strong>{book.title}</strong><small>{book.format.toUpperCase()} · {book.author}{book.format==='epub'&&pageInfo? ' · Pág. '+pageInfo.current+' de '+pageInfo.total+' en el capítulo':''}</small></div></div>
       <div className="reader-tools">
         {book.format==='epub'&&<button className={'reader-button '+(panel==='toc'?'active':'')} onClick={()=>togglePanel('toc')} aria-label="Índice" title="Índice"><ListTree size={18}/></button>}
         <button className={'reader-button '+(panel==='search'?'active':'')} onClick={()=>togglePanel('search')} title="Buscar en el libro" aria-label="Buscar en el libro"><Search size={18}/></button>
         <button className={'reader-button '+(panel==='marks'?'active':'')} onClick={()=>togglePanel('marks')} title="Marcadores y notas" aria-label="Marcadores y notas"><StickyNote size={18}/></button>
         <button className={'reader-button '+(currentBookmarked?'active':'')} disabled={!position} onClick={bookmark} title="Marcar esta página" aria-label="Marcar esta página"><Bookmark size={18} fill={currentBookmarked?'currentColor':'none'}/></button>
+        {book.format==='pdf'&&pageInfo&&<PdfPageJump info={pageInfo} jump={page=>controls.current.jump({kind:'pdf',page})}/>}
         <div className="reader-zoom"><button onClick={()=>changeScale(-10)} disabled={scale<=(book.format==='epub'?70:50)} aria-label="Reducir tamaño"><Minus size={17}/></button><button className="scale-reset" title="Restablecer tamaño" onClick={()=>patchSettings(book.format==='epub'?{epubScale:100}:{pdfScale:100})}>{scale}%</button><button onClick={()=>changeScale(10)} disabled={scale>=(book.format==='epub'?200:300)} aria-label="Aumentar tamaño"><Plus size={17}/></button></div>
         <button className={'reader-button '+(settingsOpen?'active':'')} onClick={()=>setSettingsOpen(v=>!v)} title="Ajustes de lectura" aria-label="Ajustes de lectura" aria-expanded={settingsOpen} aria-controls={settingsOpen?'reader-settings':undefined}><SlidersHorizontal size={18}/></button>
         <button className="reader-button" onClick={toggleFocus} title="Pantalla completa (F11)" aria-label="Pantalla completa"><Maximize size={18}/></button>
@@ -132,7 +155,7 @@ export function Reader({book,onPosition,onClose}:ReaderProps) {
     {focus&&<button className="focus-exit reader-button" onClick={toggleFocus} aria-label="Salir de pantalla completa"><Minimize size={18}/> Salir</button>}
     <div className="reader-body">
       {settingsOpen&&!focus&&<ReaderSettingsPanel format={book.format} settings={settings} change={patchSettings} reset={()=>setSettings({...defaults})} close={()=>setSettingsOpen(false)}/>}
-      {panel==='search'&&!focus&&<aside className="reader-toc reader-side"><h3>Buscar en el libro</h3><form className="reader-search-form" onSubmit={e=>{e.preventDefault();void search()}}><input autoFocus aria-label="Palabra o frase" placeholder="Palabra o frase…" value={query} onChange={e=>setQuery(e.target.value)}/><button className="reader-button" aria-label="Buscar" disabled={!data||!query.trim()}><Search size={16}/></button></form>
+      {panel==='search'&&!focus&&<aside className="reader-toc reader-side"><h3>Buscar en el libro</h3><form className="reader-search-form" onSubmit={e=>{e.preventDefault();void search()}}><input autoFocus aria-label="Palabra o frase" placeholder="Palabra o frase…" value={query} onChange={e=>setQuery(e.target.value)}/><button className="reader-button" aria-label="Buscar" disabled={!pageInfo||!query.trim()}><Search size={16}/></button></form>
         {searching?<p>Buscando… <button onClick={()=>{searchAbort.current?.abort();setSearching(false)}}>Cancelar</button></p>:searchError?<p role="alert">{searchError}</p>:hasSearched?<p>{hits.length?hits.length+' coincidencias'+(hits.length>=200?' (primeras 200)':''):'No se encontraron coincidencias.'}</p>:<p>Escribe una palabra o frase.</p>}
         {hits.map((hit,i)=><button className="search-hit" key={i} onClick={()=>controls.current.jump(hit.location)}><strong>{hit.label}</strong><span>{hit.text}</span></button>)}</aside>}
       {panel==='marks'&&!focus&&<aside className="reader-toc reader-side"><h3>Marcadores y notas</h3><div className="marks-compose">
@@ -143,9 +166,7 @@ export function Reader({book,onPosition,onClose}:ReaderProps) {
         <button className="saved-mark-link" onClick={()=>controls.current.jump(mark.location)}><span className="mark-label" style={{color:mark.kind==='bookmark'?'var(--accent)':highlightColors[mark.color||'yellow']}}>{mark.kind==='bookmark'?'Marcador':mark.kind==='highlight'?'Subrayado':'Nota'} {mark.location.kind==='pdf'?'· Pág. '+mark.location.page:''}</span>{mark.text&&<span>{mark.text}</span>}{mark.note&&<span className="mark-note">{mark.note}</span>}</button>
         {editing===mark.id?<div className="mark-edit"><textarea defaultValue={mark.note||''} aria-label="Editar nota" onBlur={e=>{modify(marksRef.current.map(m=>m.id===mark.id?{...m,note:e.target.value}:m));setEditing(undefined)}} autoFocus/><small>Se guarda al salir del campo</small></div>:<div className="mark-edit-actions"><button title="Editar nota" onClick={()=>setEditing(mark.id)}><StickyNote size={14}/></button><button title="Eliminar anotación" onClick={()=>modify(marksRef.current.filter(m=>m.id!==mark.id))}><Trash2 size={14}/></button></div>}
       </div>)}</aside>}
-      {error?<div className="reader-message" role="alert"><h2>No se pudo abrir el libro</h2><p>{error}</p><button className="reader-button" onClick={onClose}>Volver a la biblioteca</button></div>:!data?<div className="reader-message" role="status">Abriendo libro…</div>:book.format==='epub'?<EpubReader book={book} data={data} settings={settings} tocOpen={panel==='toc'&&!focus} controls={controls} onPosition={save} annotations={marks} onSelection={choose} onEscape={()=>exitFocusRef.current()}/>:<PdfReader book={book} data={data} settings={settings} controls={controls} onPosition={save} annotations={marks} onSelection={choose}/>}
+      {error?<div className="reader-message" role="alert"><h2>No se pudo abrir el libro</h2><p>{error}</p><button className="reader-button" onClick={onClose}>Volver a la biblioteca</button></div>:book.format==='pdf'?<PdfReader book={book} settings={settings} controls={controls} onPosition={save} annotations={marks} onSelection={choose} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo}/>:!data?<div className="reader-message" role="status">Abriendo libro…</div>:<EpubReader book={book} data={data} settings={settings} tocOpen={panel==='toc'&&!focus} controls={controls} onPosition={save} annotations={marks} onSelection={choose} onEscape={()=>exitFocusRef.current()} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo}/>}
     </div>
-    {!focus&&<footer className="reader-footer"><button className="reader-button" onClick={()=>controls.current.next(-1)}><ChevronLeft size={18}/> Anterior</button><div className="reader-progress"><span className="reader-track"><i style={{width:progress+'%'}}/></span><strong>{progress}%</strong></div><button className="reader-button" onClick={()=>controls.current.next(1)}>Siguiente <ChevronRight size={18}/></button></footer>}
-    {focus&&<div className="focus-pages"><button className="reader-button" onClick={()=>controls.current.next(-1)} aria-label="Anterior"><ChevronLeft size={22}/></button><button className="reader-button" onClick={()=>controls.current.next(1)} aria-label="Siguiente"><ChevronRight size={22}/></button></div>}
   </section>
 }

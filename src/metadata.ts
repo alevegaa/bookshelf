@@ -1,13 +1,14 @@
 import ePub from 'epubjs'
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { openLocalPdf } from './localPdf'
 import type { Book, ExtractedMetadata } from '../electron/types'
-GlobalWorkerOptions.workerSrc = workerUrl
 
-export async function inspectBook(book: Book, data: ArrayBuffer): Promise<{metadata: ExtractedMetadata; cover: ArrayBuffer | null}> {
+export async function inspectBook(book: Book): Promise<{metadata: ExtractedMetadata; cover: ArrayBuffer | null}> {
   const metadata: ExtractedMetadata = {}
   let cover: ArrayBuffer | null = null
   if (book.format === 'epub') {
+    const api=window.bookshelf
+    if(!api)throw new Error('Biblioteca no disponible')
+    const data=await api.readBook(book.id)
     const epub = ePub({replacements:'blobUrl'})
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
@@ -32,7 +33,7 @@ export async function inspectBook(book: Book, data: ArrayBuffer): Promise<{metad
       } catch { /* Book metadata remains useful without a cover. */ }
     } finally { if(timer) clearTimeout(timer); try {epub.destroy()} catch {/* incomplete archive */} }
   } else {
-    const task = getDocument({data:new Uint8Array(data.slice(0)),isEvalSupported:false,enableXfa:false})
+    const task = openLocalPdf(book.id)
     try {
       const pdf = await task.promise
       try {

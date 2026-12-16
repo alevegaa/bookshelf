@@ -37,6 +37,8 @@ export interface LibraryApi {
   listBooks(): Promise<Book[]>
   importBooks(): Promise<ImportResult>
   readBook(id: string): Promise<ArrayBuffer>
+  pdfSize(id: string): Promise<number>
+  readPdfRange(id: string, begin: number, end: number): Promise<ArrayBuffer>
   updateBook(id: string, patch: BookPatch): Promise<Book>
   readCover(id: string): Promise<string | null>
   chooseCover(id: string): Promise<Book>

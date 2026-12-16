@@ -2,11 +2,12 @@ export const standardGenres = [
   'Sin categoría', 'Aventura', 'Biografía y memorias', 'Ciencia ficción', 'Ciencia y tecnología',
   'Clásicos', 'Cómic y manga', 'Desarrollo personal', 'Distopía', 'Drama', 'Educación',
   'Ensayo', 'Fantasía', 'Filosofía', 'Historia', 'Humor', 'Infantil y juvenil', 'Literatura contemporánea',
-  'Misterio y suspense', 'Negocios y economía', 'Novela histórica', 'Poesía', 'Policíaca y crimen',
+  'Misterio y suspense', 'Negocios y economía', 'Novela histórica', 'Oposiciones', 'Poesía', 'Policíaca y crimen',
   'Psicología', 'Religión y espiritualidad', 'Romance', 'Salud y bienestar', 'Terror', 'Viajes', 'Otros'
 ] as const
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 const aliases: [string, string][] = [
+  ['oposicion','Oposiciones'], ['civil service exams','Oposiciones'],
   ['science fiction','Ciencia ficción'], ['sci-fi','Ciencia ficción'], ['fantasy','Fantasía'],
   ['mystery','Misterio y suspense'], ['thriller','Misterio y suspense'], ['detective','Policíaca y crimen'],
   ['crime','Policíaca y crimen'], ['romance','Romance'], ['horror','Terror'], ['history','Historia'],

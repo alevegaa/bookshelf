@@ -30,3 +30,19 @@ for offset in offsets[1:]:
     data += b'%010d 00000 n \n' % offset
 data += b'trailer\n<< /Size %d /Root 1 0 R /Info 8 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(offsets), xref)
 (root / 'sample.pdf').write_bytes(data)
+
+# Optional sparse PDF of more than 400 MiB. The unused stream simulates a
+# large document without allocating the contents or committing binary files.
+if '--large' in __import__('sys').argv:
+    padding = 420 * 1024 * 1024
+    with (root / 'large.pdf').open('wb') as output:
+        output.write(data[:xref])
+        large_offsets = offsets + [output.tell()]
+        output.write(b'9 0 obj\n<< /Length %d >>\nstream\n' % padding)
+        output.seek(padding, 1)
+        output.write(b'\nendstream\nendobj\n')
+        large_xref = output.tell()
+        output.write(b'xref\n0 %d\n0000000000 65535 f \n' % len(large_offsets))
+        for offset in large_offsets[1:]:
+            output.write(b'%010d 00000 n \n' % offset)
+        output.write(b'trailer\n<< /Size %d /Root 1 0 R /Info 8 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(large_offsets), large_xref))

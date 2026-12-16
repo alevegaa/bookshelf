@@ -53,6 +53,8 @@ async function start() {
     return result.canceled ? { books: library.list(), errors: [] } : library.import(result.filePaths)
   })
   ipcMain.handle('library:read', (event, id: string) => { assertRenderer(event); return library.read(id) })
+  ipcMain.handle('library:pdf-size', (event, id: string) => { assertRenderer(event); return library.pdfSize(id) })
+  ipcMain.handle('library:pdf-range', (event, id: string, begin: number, end: number) => { assertRenderer(event); return library.readPdfRange(id, begin, end) })
   ipcMain.handle('library:update', (event, id: string, patch: BookPatch) => { assertRenderer(event); return library.update(id, patch) })
   ipcMain.handle('library:cover', (event, id: string) => { assertRenderer(event); return library.readCover(id) })
   ipcMain.handle('library:choose-cover', async (event, id: string) => {
