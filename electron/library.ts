@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { basename, extname, join } from 'node:path'
 import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import type { Book, BookPatch, Format, ImportResult, Location } from './types'
+import type { Annotation, Book, BookPatch, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
+import { detectGenre } from './genres'
 
 const MAX_BYTES = 100 * 1024 * 1024
 const statuses = ['Pendiente', 'En lectura', 'Leído']
@@ -17,6 +18,7 @@ export class Library {
   private file(book: Book) { return join(this.root, 'books', book.id + '.' + book.format) }
   async init() {
     await mkdir(join(this.root, 'books'), { recursive: true })
+    await mkdir(join(this.root, 'covers'), { recursive: true })
     try {
       const data: unknown = JSON.parse(await readFile(this.catalog, 'utf8'))
       if (!Array.isArray(data) || data.some(b => !b || !validId(b.id) || !formats.includes(b.format))) {
@@ -65,7 +67,7 @@ export class Library {
             throw new Error('El contenido no coincide con la extensión')
           }
           const book: Book = {
-            id: randomUUID(), title: basename(name, extname(name)), author: 'Autor desconocido',
+            id: randomUUID(), title: basename(name, extname(name)), originalTitle: basename(name, extname(name)), author: 'Autor desconocido',
             genre: 'Sin categoría', format, status: 'Pendiente', progress: 0, favorite: false, addedAt: new Date().toISOString()
           }
           destination = this.file(book)
@@ -86,6 +88,55 @@ export class Library {
     if (info.size > MAX_BYTES) throw new Error('El libro supera el límite de tamaño')
     return Uint8Array.from(await readFile(path)).buffer
   }
+  private coverFile(book: Book) { return join(this.root, 'covers', book.id + '.cover') }
+  private async writeCover(book: Book, bytes: Buffer, source: 'automatic' | 'custom') {
+    if (bytes.length > 10 * 1024 * 1024 || !imageMime(bytes)) throw new Error('Elige una imagen JPG, PNG o WebP de hasta 10 MB.')
+    const path = this.coverFile(book)
+    await writeFile(path + '.tmp', bytes)
+    await rename(path + '.tmp', path)
+    book.coverSource = source
+    book.coverVersion = (book.coverVersion || 0) + 1
+  }
+  async readCover(id: string): Promise<string | null> {
+    const book = this.find(id)
+    try {
+      const bytes = await readFile(this.coverFile(book))
+      const mime = imageMime(bytes)
+      return mime && bytes.length <= 10 * 1024 * 1024 ? 'data:' + mime + ';base64,' + bytes.toString('base64') : null
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+      throw error
+    }
+  }
+  customCover(id: string, path: string): Promise<Book> {
+    return this.queue(async () => {
+      const book = { ...this.find(id) }
+      if ((await stat(path)).size > 10 * 1024 * 1024) throw new Error('La portada supera los 10 MB.')
+      await this.writeCover(book, await readFile(path), 'custom')
+      await this.save(this.books.map(b => b.id === id ? book : b))
+      return { ...book }
+    })
+  }
+  applyMetadata(id: string, metadata: ExtractedMetadata, cover: ArrayBuffer | null, force = false): Promise<Book> {
+    return this.queue(async () => {
+      const book = { ...this.find(id) }
+      if (book.metadataScanned && !force) return book
+      const title = typeof metadata?.title === 'string' ? metadata.title.trim().slice(0, 300) : ''
+      const author = typeof metadata?.author === 'string' ? metadata.author.trim().slice(0, 300) : ''
+      // Keep user-edited metadata. Existing titles resembling filenames can be improved.
+      if (title && (force || book.title === book.originalTitle || (!book.originalTitle && /_/.test(book.title)))) book.title = title
+      if (author && (force || book.author === 'Autor desconocido' || !book.author)) book.author = author
+      const genre = detectGenre(Array.isArray(metadata?.subjects) ? metadata.subjects.slice(0, 100) : [])
+      if (genre && book.genre === 'Sin categoría') book.genre = genre
+      if (cover instanceof ArrayBuffer && (book.coverSource !== 'custom' || force)) {
+        const bytes = Buffer.from(cover)
+        if (imageMime(bytes) && bytes.length <= 10 * 1024 * 1024) await this.writeCover(book, bytes, 'automatic')
+      }
+      book.metadataScanned = true
+      await this.save(this.books.map(b => b.id === id ? book : b))
+      return { ...book }
+    })
+  }
   update(id: string, patch: BookPatch): Promise<Book> {
     return this.queue(async () => {
       const original = this.find(id)
@@ -100,6 +151,7 @@ export class Library {
         book.progress = Math.max(0, Math.min(100, Math.round(patch.progress)))
       }
       if (patch.status && statuses.includes(patch.status)) book.status = patch.status
+      if (Array.isArray(patch.annotations)) book.annotations = validateAnnotations(patch.annotations, book.format)
       const position = patch.location as Location | undefined
       if (position && position.kind === book.format) {
         if (position.kind === 'pdf' && Number.isSafeInteger(position.page) && position.page >= 1) book.location = { kind: 'pdf', page: position.page }
@@ -109,4 +161,24 @@ export class Library {
       return { ...book }
     })
   }
+}
+
+function imageMime(bytes: Buffer): string | undefined {
+  if (bytes.length < 12) return
+  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return 'image/jpeg'
+  if (bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'image/png'
+  if (bytes.toString('ascii',0,4) === 'RIFF' && bytes.toString('ascii',8,12) === 'WEBP') return 'image/webp'
+}
+function validateAnnotations(items: Annotation[], format: Format): Annotation[] {
+  return items.slice(0, 3000).flatMap(item => {
+    if (!item || !validId(item.id) || !['bookmark','note','highlight'].includes(item.kind) || item.location?.kind !== format) return []
+    let location: MarkLocation
+    const pos = item.location
+    if (pos.kind === 'epub' && typeof pos.cfi === 'string' && pos.cfi.startsWith('epubcfi(') && pos.cfi.length <= 8192) location = {kind:'epub',cfi:pos.cfi}
+    else if (pos.kind === 'pdf' && Number.isSafeInteger(pos.page) && pos.page >= 1) {
+      const rects = Array.isArray(pos.rects) ? pos.rects.slice(0, 200).filter(r => r && [r.x,r.y,r.width,r.height].every(n => Number.isFinite(n) && n >= 0 && n <= 1)).map(r => ({x:r.x,y:r.y,width:r.width,height:r.height})) : undefined
+      location = {kind:'pdf',page:pos.page,rects}
+    } else return []
+    return [{id:item.id,kind:item.kind,location,text:typeof item.text === 'string' ? item.text.slice(0,4000):undefined,note:typeof item.note === 'string'?item.note.slice(0,4000):undefined,color: ['yellow','green','blue','pink'].includes(item.color || '')?item.color:'yellow',createdAt:typeof item.createdAt==='string'?item.createdAt.slice(0,40):new Date().toISOString()}]
+  })
 }

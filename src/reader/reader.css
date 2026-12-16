@@ -42,3 +42,53 @@
 .reader-loading { margin:0 0 12px; }
 .reader-page-label input { width:65px; color:var(--ink); background:var(--paper); border:1px solid #85827c; border-radius:4px; padding:5px; text-align:center }
 @media(max-width:900px){.reader-top,.reader-footer{gap:9px;padding:10px}.reader-button{padding:9px}.reader-tools{gap:5px}.reader-heading small{display:none}.reader-toc{width:205px}.epub-surface{padding:12px 12px 0}}
+.reader-top{gap:12px;padding:12px 18px;min-height:60px}
+.reader-tools{gap:6px;flex-shrink:0}
+.reader-tools .reader-button{padding:9px}
+.reader-heading>svg{flex:none}
+.reader-zoom .scale-reset{background:transparent;border:0;padding:5px;font-size:12px;min-width:42px}
+.reader-settings{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:12px 20px;background:#1a222e;border-bottom:1px solid #354151;color:#e3eaf3;flex:none}
+.reader-settings label{font-size:11px;color:#b1bfce;display:flex;gap:7px;align-items:center}
+.reader-settings select,.reader-settings input[type=range]{accent-color:#d5a66c}
+.reader-settings select,.reader-search-form input,.marks-compose textarea,.mark-edit textarea{color:#e0e5ed;background:#111923;border:1px solid #354151;border-radius:6px;padding:8px;font:inherit}
+.reader-settings input[type=range]{width:90px}
+.reader-settings .spread-setting{white-space:nowrap;font-size:12px}
+.reader-settings .spread-setting input{accent-color:#d5a66c}
+.reader-side{width:310px;display:flex;flex-direction:column;gap:9px}
+.reader-search-form{display:flex;gap:6px;padding:0 6px}
+.reader-search-form input{min-width:0;flex:1}
+.reader-search-form button{width:auto;padding:8px}
+.reader-side .search-hit{display:flex;flex-direction:column;gap:5px;border-bottom:1px solid #303a47;border-radius:6px}
+.search-hit strong{font-size:11px;color:#d5a66c}.search-hit span{font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.marks-compose{display:flex;flex-direction:column;gap:10px;padding:6px}
+.marks-compose textarea,.mark-edit textarea{resize:vertical;min-height:65px;width:100%}
+.marks-compose blockquote{margin:0;padding:10px;border-left:3px solid #d5a66c;color:#e1d3bd;background:#222c39;font-size:13px;max-height:160px;overflow:auto;line-height:1.5}
+.color-options,.mark-actions{display:flex;gap:7px;flex-wrap:wrap}
+.color-options button{width:25px;height:25px;border:2px solid transparent;border-radius:50%;padding:0}
+.color-options button.picked{outline:2px solid #fff;outline-offset:2px}
+.mark-actions .reader-button{width:auto;display:inline-flex;font-size:11px;padding:8px}
+.saved-mark{background:#202b39;border:1px solid #354151;border-radius:7px;overflow:hidden;padding:7px;margin:0 4px}
+.saved-mark .saved-mark-link{display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:1.42;overflow-wrap:anywhere}
+.mark-label{font-size:11px;font-weight:700;letter-spacing:.02em}
+.mark-note{color:#e7edf5;font-style:italic;white-space:pre-wrap}
+.mark-edit-actions{display:flex;justify-content:flex-end;gap:5px}
+.mark-edit-actions button{width:auto;display:flex;padding:5px}
+.mark-edit small{font-size:10px;color:#96a4b7}
+.focus-exit,.focus-pages{position:absolute;z-index:5;opacity:.85}
+.focus-exit{right:12px;top:10px}
+.focus-pages{inset:auto 12px 12px;display:flex;justify-content:space-between;pointer-events:none}
+.focus-pages button{pointer-events:auto}
+.reader-focus .reader-body{width:100%;height:100%}
+.pdf-viewport{padding:24px;display:block;position:relative;text-align:initial}
+.pdf-spread{display:flex;gap:16px;justify-content:center;align-items:flex-start;width:max-content;min-width:100%;min-height:100%}
+.pdf-sheet-wrapper{flex:none}
+.pdf-sheet{position:relative;margin:0;background:#fff;box-shadow:0 8px 26px #0003;isolation:isolate}
+.pdf-sheet .pdf-page{margin:0;box-shadow:none;background:#fff}
+.pdf-rendering{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#19222e;color:#fff;padding:6px 12px;border-radius:5px;font-size:12px;white-space:nowrap;z-index:4}
+.pdf-highlights{position:absolute;inset:0;z-index:2;pointer-events:none}
+.pdf-highlights i{position:absolute;opacity:.35;mix-blend-mode:multiply;border-radius:1px}
+.pdf-sheet .textLayer{position:absolute;inset:0;overflow:clip;line-height:1;z-index:3;opacity:1;text-align:initial;transform-origin:0 0;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none}
+.pdf-sheet .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.pdf-sheet .textLayer span.markedContent{top:0;height:0}
+.pdf-sheet .textLayer ::selection{background:#67a8f466;color:transparent}
+@media(max-width:900px){.reader-side{width:260px}.reader-top{gap:6px;padding:9px}.reader-tools{gap:3px}.reader-heading>svg{display:none}.reader-top .reader-button span{display:none}.reader-settings{gap:8px;padding:8px}}

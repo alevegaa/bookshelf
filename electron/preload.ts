@@ -5,6 +5,10 @@ const api: LibraryApi = {
   listBooks: () => ipcRenderer.invoke('library:list'),
   importBooks: () => ipcRenderer.invoke('library:import'),
   readBook: id => ipcRenderer.invoke('library:read', id),
-  updateBook: (id, patch) => ipcRenderer.invoke('library:update', id, patch)
+  updateBook: (id, patch) => ipcRenderer.invoke('library:update', id, patch),
+  readCover: id => ipcRenderer.invoke('library:cover', id),
+  chooseCover: id => ipcRenderer.invoke('library:choose-cover', id),
+  applyMetadata: (id, metadata, cover, force) => ipcRenderer.invoke('library:metadata', id, metadata, cover, force),
+  setFullScreen: on => ipcRenderer.invoke('reader:fullscreen', on)
 }
 contextBridge.exposeInMainWorld('bookshelf', api)

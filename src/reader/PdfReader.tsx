@@ -1,96 +1,145 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MutableRefObject } from 'react'
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
+import { getDocument, GlobalWorkerOptions, TextLayer } from 'pdfjs-dist'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import type { Book } from '../../electron/types'
-import type { SavePosition } from './Reader'
-
-GlobalWorkerOptions.workerSrc = workerUrl
+import type { Annotation, Book, PageRect } from '../../electron/types'
+import { emptyControls, highlightColors } from './model'
+import type { ControlsRef, ReaderSettings, SavePosition, SearchHit, TextSelection } from './model'
+GlobalWorkerOptions.workerSrc=workerUrl
 
 interface Props {
-  book: Book; data: ArrayBuffer; scale: number
-  navigate: MutableRefObject<(direction: -1 | 1) => void>; onPosition: SavePosition
+  book:Book;data:ArrayBuffer;settings:ReaderSettings;controls:ControlsRef;onPosition:SavePosition;annotations:Annotation[];onSelection:(selection:TextSelection)=>void
 }
-
-export function PdfReader({ book, data, scale, navigate, onPosition }: Props) {
-  const viewportRef = useRef<HTMLDivElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [document, setDocument] = useState<PDFDocumentProxy>()
-  const initialPage = useRef(book.location?.kind === 'pdf' ? book.location.page : 1)
-  const [page, setPage] = useState(initialPage.current)
-  const [width, setWidth] = useState(800)
-  const [error, setError] = useState('')
-  const [rendering, setRendering] = useState(true)
-  const save = useRef(onPosition)
-  save.current = onPosition
-
-  useEffect(() => {
-    const element = viewportRef.current
-    if (!element) return
-    const observer = new ResizeObserver(() => setWidth(Math.max(200, element.clientWidth - 64)))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-  useEffect(() => {
-    let active = true
-    // PDF.js transfers the input to its worker, so keep the original buffer intact.
-    const task = getDocument({ data: new Uint8Array(data.slice(0)), isEvalSupported: false, enableXfa: false })
-    task.promise.then(pdf => {
-      if (active) { setPage(Math.min(pdf.numPages, initialPage.current)); setDocument(pdf) }
-    }).catch(err => { if (active) setError(err instanceof Error ? err.message : 'PDF no compatible o protegido.') })
-    return () => { active = false; void task.destroy().catch(() => {}) }
-  }, [data])
-
-  useEffect(() => {
-    navigate.current = direction => { if (document) setPage(value => Math.min(document.numPages, Math.max(1, value + direction))) }
-    return () => { navigate.current = () => {} }
-  }, [document, navigate])
-
-  useEffect(() => {
-    if (!document) return
-    let active = true
-    let renderingTask: RenderTask | undefined
-    setRendering(true)
-    const render = async () => {
-      try {
-        const pdfPage = await document.getPage(page)
-        if (!active || !canvasRef.current) return
-        const raw = pdfPage.getViewport({ scale: 1 })
-        const fitScale = Math.min(1.6, width / raw.width) * scale / 100
-        const viewport = pdfPage.getViewport({ scale: fitScale })
-        // Avoid allocating enormous canvases for unusually large documents.
-        const pixels = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(16000000 / (viewport.width * viewport.height)))
-        const canvas = canvasRef.current
-        canvas.width = Math.max(1, Math.floor(viewport.width * pixels))
-        canvas.height = Math.max(1, Math.floor(viewport.height * pixels))
-        canvas.style.width = Math.round(viewport.width) + 'px'
-        canvas.style.height = Math.round(viewport.height) + 'px'
-        const context = canvas.getContext('2d')
-        if (!context) throw new Error('No se puede dibujar el documento.')
-        renderingTask = pdfPage.render({ canvasContext: context, viewport, transform: [pixels, 0, 0, pixels, 0, 0] })
-        await renderingTask.promise
-        if (active) {
-          setRendering(false)
-          const percentage = Math.round(page / document.numPages * 100)
-          save.current({ location: { kind: 'pdf', page }, progress: percentage, status: page === document.numPages ? 'Leído' : 'En lectura' })
-        }
-      } catch (err) {
-        if (active) { setRendering(false); setError(err instanceof Error ? err.message : 'No se pudo dibujar la página.') }
-      }
+type Size={width:number;height:number}
+function PdfPage({pdf,page,size,settings,annotations,onSelection,onRendered}:{pdf:PDFDocumentProxy;page:number;size:Size;settings:ReaderSettings;annotations:Annotation[];onSelection:(selection:TextSelection)=>void;onRendered:()=>void}){
+  const canvasRef=useRef<HTMLCanvasElement>(null)
+  const textRef=useRef<HTMLDivElement>(null)
+  const shell=useRef<HTMLDivElement>(null)
+  const [dimensions,setDimensions]=useState<Size>()
+  const [error,setError]=useState('')
+  const [rendering,setRendering]=useState(true)
+  const rendered=useRef(onRendered);rendered.current=onRendered
+  useEffect(()=>{
+    let active=true
+    let task:RenderTask|undefined
+    let layer:TextLayer|undefined
+    const textContainer=textRef.current
+    setRendering(true);setError('');textContainer?.replaceChildren()
+    const draw=async()=>{
+      try{
+        const pdfPage=await pdf.getPage(page)
+        if(!active||!canvasRef.current||!textContainer)return
+        const raw=pdfPage.getViewport({scale:1})
+        const fit=settings.fit==='actual'?1:settings.fit==='width'?size.width/raw.width:Math.min(size.width/raw.width,size.height/raw.height)
+        const viewport=pdfPage.getViewport({scale:Math.max(.05,fit*settings.pdfScale/100)})
+        const pixels=Math.min(window.devicePixelRatio||1,2,Math.sqrt(16000000/(viewport.width*viewport.height)))
+        const canvas=canvasRef.current
+        canvas.width=Math.max(1,Math.floor(viewport.width*pixels));canvas.height=Math.max(1,Math.floor(viewport.height*pixels))
+        canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px'
+        setDimensions({width:viewport.width,height:viewport.height})
+        const context=canvas.getContext('2d')
+        if(!context)throw new Error('No se puede dibujar el documento.')
+        task=pdfPage.render({canvasContext:context,viewport,transform:[pixels,0,0,pixels,0,0]})
+        await task.promise
+        if(!active)return
+        setRendering(false);rendered.current()
+        try{
+          const text=await pdfPage.getTextContent()
+          if(!active)return
+          textContainer.style.setProperty('--scale-factor',String(viewport.scale))
+          textContainer.style.setProperty('--total-scale-factor',String(viewport.scale))
+          layer=new TextLayer({textContentSource:text,container:textContainer,viewport})
+          await layer.render()
+        }catch{/* scanned PDFs have no selectable text, canvas remains readable */}
+      }catch(err){if(active){setRendering(false);setError(err instanceof Error?err.message:'No se pudo dibujar la página.')}}
     }
-    void render()
-    return () => { active = false; renderingTask?.cancel() }
-  }, [document, page, scale, width])
-  useEffect(() => { viewportRef.current?.scrollTo({ top: 0, left: 0 }) }, [page])
-
+    void draw()
+    return()=>{active=false;task?.cancel();layer?.cancel();textContainer?.replaceChildren()}
+  },[pdf,page,size.width,size.height,settings.fit,settings.pdfScale])
+  const select=()=>{
+    const chosen=window.getSelection()
+    if(!chosen||chosen.isCollapsed||!chosen.rangeCount||!shell.current||!textRef.current)return
+    const range=chosen.getRangeAt(0)
+    if(!textRef.current.contains(range.startContainer)||!textRef.current.contains(range.endContainer))return
+    const text=chosen.toString().trim()
+    if(!text)return
+    const bounds=shell.current.getBoundingClientRect()
+    const rects:PageRect[]=Array.from(range.getClientRects()).slice(0,200).flatMap(rect=>{
+      const x=Math.max(0,Math.min(1,(rect.left-bounds.left)/bounds.width)),y=Math.max(0,Math.min(1,(rect.top-bounds.top)/bounds.height))
+      const width=Math.min(1-x,rect.width/bounds.width),height=Math.min(1-y,rect.height/bounds.height)
+      return width>0&&height>0?[{x,y,width,height}]:[]
+    })
+    if(rects.length){onSelection({location:{kind:'pdf',page,rects},text:text.slice(0,4000)});chosen.removeAllRanges()}
+  }
+  return <div className="pdf-sheet-wrapper">{error?<div className="reader-message" role="alert">{error}</div>:<div className="pdf-sheet" ref={shell} style={dimensions?{width:dimensions.width,height:dimensions.height}:undefined}>
+    <canvas ref={canvasRef} className="pdf-page" aria-label={'Página '+page}/>
+    <div className="pdf-highlights" aria-hidden="true">{annotations.flatMap(mark=>mark.location.kind==='pdf'&&mark.location.page===page&&mark.kind!=='bookmark'?(mark.location.rects||[]).map((rect,i)=><i key={mark.id+':'+i} style={{left:rect.x*100+'%',top:rect.y*100+'%',width:rect.width*100+'%',height:rect.height*100+'%',background:highlightColors[mark.color||'yellow']}}/>):[])}</div>
+    <div ref={textRef} className="textLayer" onMouseUp={select} onKeyUp={e=>{if(e.shiftKey)select()}}/>
+    {rendering&&<div className="pdf-rendering" role="status">Cargando página…</div>}
+  </div>}</div>
+}
+async function searchPdf(pdf:PDFDocumentProxy,query:string,signal:AbortSignal):Promise<SearchHit[]>{
+  const result:SearchHit[]=[]
+  const needle=query.toLocaleLowerCase()
+  for(let page=1;page<=pdf.numPages&&!signal.aborted&&result.length<200;page++){
+    const content=await(await pdf.getPage(page)).getTextContent()
+    const text=content.items.map(item=>'str' in item?item.str:'').join(' ').replace(/\s+/g,' ')
+    const normalized=text.toLocaleLowerCase()
+    let index=normalized.indexOf(needle)
+    while(index>=0&&result.length<200){
+      result.push({location:{kind:'pdf',page},label:'Página '+page,text:(index>45?'…':'')+text.slice(Math.max(0,index-45),index+needle.length+55)+(index+needle.length+55<text.length?'…':'')})
+      index=normalized.indexOf(needle,index+Math.max(1,needle.length))
+    }
+    await new Promise(resolve=>setTimeout(resolve,0))
+  }
+  return result
+}
+export function PdfReader({book,data,settings,controls,onPosition,annotations,onSelection}:Props){
+  const viewportRef=useRef<HTMLDivElement>(null)
+  const [pdf,setPdf]=useState<PDFDocumentProxy>()
+  const initialPage=useRef(book.location?.kind==='pdf'?book.location.page:1)
+  const [page,setPage]=useState(initialPage.current)
+  const [size,setSize]=useState<Size>({width:720,height:700})
+  const [error,setError]=useState('')
+  const save=useRef(onPosition);save.current=onPosition
+  const spread=settings.spread&&size.width>=580
+  const numPages=pdf?.numPages||1
+  const pages=spread&&page<numPages?[page,page+1]:[page]
+  const lastSaved=useRef('')
+  useEffect(()=>{
+    const element=viewportRef.current
+    if(!element)return
+    const observer=new ResizeObserver(()=>setSize({width:Math.max(140,element.clientWidth-48),height:Math.max(140,element.clientHeight-48)}))
+    observer.observe(element);return()=>observer.disconnect()
+  },[])
+  useEffect(()=>{
+    let active=true
+    const task=getDocument({data:new Uint8Array(data.slice(0)),isEvalSupported:false,enableXfa:false})
+    task.promise.then(value=>{if(active){setPage(Math.min(value.numPages,initialPage.current));setPdf(value)}}).catch(err=>{if(active)setError(err instanceof Error?err.message:'PDF no compatible o protegido.')})
+    return()=>{active=false;void task.destroy().catch(()=>{})}
+  },[data])
+  useEffect(()=>{
+    if(!pdf)return
+    controls.current={
+      next:direction=>setPage(value=>Math.min(pdf.numPages,Math.max(1,value+direction*(spread?2:1)))),
+      jump:location=>{if(location.kind==='pdf')setPage(Math.max(1,Math.min(pdf.numPages,location.page)))},
+      search:(query,signal)=>searchPdf(pdf,query,signal)
+    }
+    return()=>{controls.current={...emptyControls}}
+  },[pdf,controls,spread])
+  useEffect(()=>{viewportRef.current?.scrollTo({top:0,left:0})},[page])
+  const onRendered=()=>{
+    if(!pdf)return
+    const last=Math.min(numPages,page+(spread?1:0))
+    const key=page+':'+last
+    if(lastSaved.current===key)return
+    lastSaved.current=key
+    save.current({location:{kind:'pdf',page},progress:Math.round(last/numPages*100),status:last===numPages?'Leído':'En lectura'})
+  }
   return <div className="pdf-layout">
     <div ref={viewportRef} className="pdf-viewport">
-      {error ? <div className="reader-message" role="alert"><h2>No se pudo leer el PDF</h2><p>{error}</p></div> : <>
-        {rendering && <p className="reader-loading" role="status">Cargando página…</p>}
-        <canvas ref={canvasRef} className="pdf-page" aria-label={'Página ' + page}/>
-      </>}
+      {error?<div className="reader-message" role="alert"><h2>No se pudo leer el PDF</h2><p>{error}</p></div>:!pdf?<div className="reader-message" role="status">Cargando PDF…</div>:<div className="pdf-spread">{pages.map((p,index)=><PdfPage key={p} pdf={pdf} page={p} size={{width:(size.width-(pages.length-1)*16)/pages.length,height:size.height}} settings={settings} annotations={annotations} onSelection={onSelection} onRendered={index===0?onRendered:()=>{}}/>)}</div>}
     </div>
-    {document && !error && <div className="reader-page-label"><label>Ir a la página <input type="number" min={1} max={document.numPages} value={page} onChange={event => { const n = Number(event.target.value); if (Number.isInteger(n) && n >= 1 && n <= document.numPages) setPage(n) }}/></label> de {document.numPages}</div>}
+    {pdf&&!error&&<div className="reader-page-label"><label>Ir a la página <input type="number" min={1} max={pdf.numPages} value={page} onChange={event=>{const n=Number(event.target.value);if(Number.isInteger(n)&&n>=1&&n<=pdf.numPages)setPage(n)}}/></label> de {pdf.numPages}{pages.length===2?' · Vista doble':''}</div>}
   </div>
 }

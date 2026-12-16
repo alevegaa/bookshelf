@@ -2,13 +2,15 @@
 
 Biblioteca electrónica personal para Windows, macOS y Linux, con almacenamiento local.
 
-## Versión 0.2.0
+## Versión 0.3.0
 
-- Biblioteca real: importa libros EPUB y PDF mediante un selector nativo. Copia los archivos al directorio de datos de BookShelf sin modificar los originales.
-- Lector EPUB integrado con epub.js: cambio de página, índice, tamaño de texto, temas claro, sepia y oscuro, y reanudación por CFI (posición del texto).
-- Lector PDF integrado con PDF.js: una página a la vez, navegación, salto de página, zoom y reanudación por número de página.
-- Progreso, estado, favoritos y datos bibliográficos editables, guardados localmente.
-- Los libros de ejemplo se han eliminado: el catálogo inicial está vacío.
+- Importación y lectura integrada de EPUB y PDF sin DRM; reanudación, progreso y favoritos.
+- Extracción local automática del título, autor, género (si está disponible) y portada de los EPUB. Para los PDF se consultan los metadatos y se genera una miniatura de la primera página.
+- Portadas propias en JPG, PNG y WebP, edición del título y autor, géneros predefinidos y personalizados. Abre los detalles con un clic en la portada o en los tres puntos. La extracción automática también se aplica paulatinamente a los libros ya importados; respeta los cambios manuales y portadas propias. «Extraer del archivo» permite volver a detectar los campos disponibles.
+- Lector con pantalla completa (F11), temas claro, sepia y oscuro, ajustes de tipografía, interlineado, márgenes y ancho para EPUB, y vista de una o dos páginas según el espacio disponible.
+- PDF: ajuste predeterminado de la página completa a la ventana. Selecciona también ajuste al ancho o tamaño original, y modifica el zoom.
+- Búsqueda en el contenido, marcadores de página, subrayados de colores y notas con acceso rápido a su posición. Selecciona texto para subrayarlo o añadir una nota; los cambios se guardan en la biblioteca local.
+- Índice EPUB con una entrada activa; se ha ocultado el menú nativo en inglés.
 
 ## Ejecutar en escritorio
 
@@ -34,13 +36,14 @@ npm run build
 
 ## Datos locales
 
-Electron guarda los libros en `library/books` y el catálogo en `library/catalog.json`, dentro de su directorio `userData`. Los originales no se borran. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente de la siguiente fase.
+Electron guarda los libros en `library/books`, las portadas en `library/covers` y el catálogo, con el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. Los originales no se borran. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
 
 El proceso principal controla el acceso a los archivos con IPC limitado y valida los identificadores. Se bloquean las solicitudes HTTP/HTTPS externas y los scripts de los EPUB. Usa archivos de fuentes de confianza.
 
 ## Límites actuales
 
 - EPUB y PDF sin DRM; archivos individuales de hasta 100 MB. Los archivos dañados o cifrados pueden no abrirse.
-- Los PDF se muestran mediante renderizado de página; todavía no se incluye selección/búsqueda del texto PDF ni anotaciones.
-- Las portadas son provisionales y los metadatos iniciales proceden del nombre del archivo; se pueden editar. Aún no se extraen automáticamente.
-- Las colecciones, los marcadores, SQLite, las copias de seguridad y los instaladores verificados quedan pendientes.
+- Los PDF escaneados sin capa de texto se pueden leer y marcar, pero no permiten buscar ni subrayar palabras; no hay OCR. Sus páginas conservan los colores originales del documento.
+- La extracción de metadatos depende de los campos que el archivo contiene; no se consulta Internet. La clasificación automática solo asigna géneros reconocidos.
+- La búsqueda muestra hasta 200 coincidencias. Las vistas dobles dependen del espacio de lectura disponible.
+- Las colecciones, SQLite, las copias de seguridad y los instaladores verificados quedan pendientes.

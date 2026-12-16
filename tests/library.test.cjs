@@ -34,3 +34,43 @@ test('imports managed copies, restores positions and rejects unknown IDs', async
   await assert.rejects(reopened.read('../sample.pdf'))
   await assert.rejects(reopened.update('x',{}))
 })
+
+test('extracts metadata without losing manual changes, stores covers and annotations across restart', async t => {
+  const { randomUUID } = require('node:crypto')
+  const root = await mkdtemp(path.join(os.tmpdir(), 'bookshelf-test-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const file = path.join(root, 'sample.epub')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=', 'base64')
+  await writeFile(file, Buffer.from([0x50,0x4b,3,4]))
+  await writeFile(path.join(root, 'cover.png'), png)
+  const library = new Library(path.join(root, 'data'))
+  await library.init()
+  const { books } = await library.import([file])
+  const id = books[0].id
+  const meta = { title:'Título original',author:'Autora original',subjects:['Science fiction'] }
+  const cover = Uint8Array.from(png).buffer
+  let book = await library.applyMetadata(id, meta, cover)
+  assert.equal(book.title,meta.title)
+  assert.equal(book.author,meta.author)
+  assert.equal(book.genre,'Ciencia ficción')
+  assert.equal(book.coverSource,'automatic')
+  assert.equal(book.metadataScanned,true)
+  assert.equal(await library.readCover(id),'data:image/png;base64,'+png.toString('base64'))
+  const mark = {id:randomUUID(), kind:'note',location:{kind:'epub',cfi:'epubcfi(/6/2!/4/2/1:0)'},text:'Fragmento',note:'Nota de prueba',color:'pink',createdAt:new Date().toISOString()}
+  await library.update(id,{title:'Mi título',author:'Mi autor',genre:'Mi género',annotations:[mark]})
+  book = await library.customCover(id,path.join(root,'cover.png'))
+  assert.equal(book.coverSource,'custom')
+  const version = book.coverVersion
+  book = await library.applyMetadata(id,meta,cover)
+  assert.equal(book.title,'Mi título')
+  assert.equal(book.author,'Mi autor')
+  assert.equal(book.genre,'Mi género')
+  assert.equal(book.coverVersion,version)
+  assert.equal(book.coverSource,'custom')
+  const reopened = new Library(path.join(root,'data'))
+  await reopened.init()
+  assert.deepEqual(reopened.list()[0].annotations,[mark])
+  assert.equal(reopened.list()[0].genre,'Mi género')
+  assert.equal(await reopened.readCover(id),'data:image/png;base64,'+png.toString('base64'))
+  await assert.rejects(reopened.customCover(id,file))
+})

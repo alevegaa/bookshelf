@@ -1,0 +1,21 @@
+import type { BookPatch, HighlightColor, Location, MarkLocation } from '../../electron/types'
+import type { MutableRefObject } from 'react'
+export type Theme = 'light'|'sepia'|'dark'
+export type Font = 'original'|'serif'|'sans'|'mono'
+export type Fit = 'page'|'width'|'actual'
+export interface ReaderSettings {
+  theme:Theme; epubScale:number; pdfScale:number; font:Font; lineHeight:number; margin:number; pageWidth:number; spread:boolean; fit:Fit
+}
+export const defaults: ReaderSettings = {theme:'sepia',epubScale:110,pdfScale:100,font:'original',lineHeight:1.55,margin:24,pageWidth:820,spread:false,fit:'page'}
+export interface TextSelection {location:MarkLocation;text:string}
+export interface SearchHit {location:Location;text:string;label:string}
+export type SavePosition = (patch:BookPatch)=>void
+export interface ReaderControls {
+  next(direction:-1|1):void
+  jump(location:Location):void
+  search(query:string,signal:AbortSignal):Promise<SearchHit[]>
+}
+export const emptyControls: ReaderControls = {next:()=>{},jump:()=>{},search:async()=>[]}
+export type ControlsRef = MutableRefObject<ReaderControls>
+export const highlightColors: Record<HighlightColor,string> = {yellow:'#f5c64c',green:'#73c991',blue:'#66bdf2',pink:'#ed83b4'}
+export const colorNames:Record<HighlightColor,string>={yellow:'Amarillo',green:'Verde',blue:'Azul',pink:'Rosa'}

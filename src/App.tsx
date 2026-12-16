@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked } from 'lucide-react'
-import type { Book, BookPatch, Status } from '../electron/types'
+import type { Book, BookPatch } from '../electron/types'
 import { Reader } from './reader/Reader'
+import { BookDetails } from './BookDetails'
+import { BookCover } from './BookCover'
+import { inspectBook } from './metadata'
+import { standardGenres } from '../electron/genres'
 
 const filters = ['Todos', 'En lectura', 'Pendiente', 'Leído', 'Favoritos'] as const
 type Filter = typeof filters[number]
-const colors = ['#647b8d', '#876b91', '#9b7952', '#587b72', '#91494c', '#596c9a']
-const coverColor = (book: Book) => colors[book.id.charCodeAt(0) % colors.length]
+const metadataTasks = new Set<string>()
 
 export default function App() {
   const [books, setBooks] = useState<Book[]>([])
@@ -19,6 +22,8 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [importing, setImporting] = useState(false)
   const [error, setError] = useState('')
+  const [metadataBusy,setMetadataBusy]=useState(false)
+  const [detailRevision,setDetailRevision]=useState(0)
   const searchRef = useRef<HTMLInputElement>(null)
   const selected = books.find(b => b.id === selectedId)
   const reading = books.find(b => b.id === readingId)
@@ -41,7 +46,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', listener)
   }, [readingId])
 
-  const genres = useMemo(() => Array.from(new Set(books.map(b => b.genre))).sort((a,b) => a.localeCompare(b)), [books])
+  const genres = useMemo(() => Array.from(new Set([...standardGenres,...books.map(b => b.genre)])).sort((a,b) => a.localeCompare(b)), [books])
   const visible = useMemo(() => books.filter(book => {
     const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     const matches = normalize(book.title + ' ' + book.author + ' ' + book.genre).includes(normalize(query))
@@ -71,6 +76,31 @@ export default function App() {
       setBooks(prev => prev.map(b => b.id === id ? result : b))
     } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo guardar el cambio.') }
   }
+  const replaceBook=(book:Book)=>setBooks(prev=>prev.map(b=>b.id===book.id?book:b))
+  const extract=async(book:Book,force=false)=>{
+    if(!api||metadataTasks.has(book.id))return
+    metadataTasks.add(book.id)
+    try{
+      const data=await api.readBook(book.id)
+      let extracted
+      try { extracted=await inspectBook(book,data) } catch(err) {
+        if(force)throw err
+        extracted={metadata:{},cover:null}
+      }
+      const result=await api.applyMetadata(book.id,extracted.metadata,extracted.cover,force)
+      replaceBook(result)
+      if(force)setDetailRevision(v=>v+1)
+    }catch(err){
+      setError(err instanceof Error?err.message:'No se pudieron extraer los metadatos.')
+    }finally{metadataTasks.delete(book.id)}
+  }
+  useEffect(()=>{
+    if(!api||loading||importing||readingId)return
+    const next=books.find(book=>!book.metadataScanned&&!metadataTasks.has(book.id))
+    if(next)void extract(next)
+  },[books,api,loading,importing,readingId,selectedId])
+  const refresh=async(book:Book)=>{setMetadataBusy(true);try{await extract(book,true)}finally{setMetadataBusy(false)}}
+  const chooseCover=async(book:Book)=>{if(!api)return;setMetadataBusy(true);try{const result=await api.chooseCover(book.id);if(result)replaceBook(result)}catch(err){setError(err instanceof Error?err.message:'No se pudo cambiar la portada.')}finally{setMetadataBusy(false)}}
   const startReading = (book: Book) => {
     setSelectedId(undefined)
     setReadingId(book.id)
@@ -105,7 +135,7 @@ export default function App() {
         <div className="section-head"><div><h2>Tu colección</h2><p>{visible.length} títulos en esta vista</p></div><div className="collection-tools"><select aria-label="Filtrar por género" className="tool-btn" value={genre} onChange={event=>setGenre(event.target.value)}><option value="">Todos los géneros</option>{genres.map(item=><option key={item}>{item}</option>)}</select><div className="view-toggle"><button title="Cuadrícula" aria-label="Cuadrícula" className={view === 'grid' ? 'chosen' : ''} onClick={() => setView('grid')}><LayoutGrid size={16}/></button><button title="Lista" aria-label="Lista" className={view === 'list' ? 'chosen' : ''} onClick={() => setView('list')}><List size={16}/></button></div></div></div>
         {loading ? <div className="empty" role="status">Cargando biblioteca…</div> : visible.length ? <div className={view === 'grid' ? 'book-grid' : 'book-list'}>{visible.map(book => <article className={view === 'grid' ? 'book-card' : 'book-row'} key={book.id} onDoubleClick={()=>startReading(book)}>
           <button className="cover-wrap cover-button" aria-label={'Detalles de ' + book.title} onClick={()=>setSelectedId(book.id)}>
-            <div className="book-cover" style={{ background: 'linear-gradient(145deg, ' + coverColor(book) + ', #18232b)' }}><div className="cover-shine"/><div className="cover-brand">{book.format.toUpperCase()}</div><div className="cover-title">{book.title}</div><div className="cover-author">{book.author}</div></div>
+            <BookCover book={book}/>
           </button>
           <div className="book-info"><div className="book-title" title={book.title}>{book.title}</div><div className="book-author">{book.author}</div><div className="book-meta"><span className={'status '+(book.status === 'Leído' ? 'done' : book.status === 'En lectura' ? 'reading' : '')}>{book.status}</span><span>{book.format.toUpperCase()}</span></div>{book.progress > 0 && <div className="progress" title={book.progress + '%'}><span style={{width: book.progress+'%'}}/></div>}<button className="read-card" onClick={()=>startReading(book)}><BookOpen size={14}/> {book.location ? 'Continuar lectura' : 'Leer'}</button></div>
           <button className={'card-favorite ' + (book.favorite ? 'is-favorite' : '')} aria-label={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'} onClick={()=>void update(book.id,{favorite:!book.favorite})}><Heart size={16} fill={book.favorite ? 'currentColor':'none'}/></button>
@@ -113,18 +143,7 @@ export default function App() {
         </article>)}</div> : <div className="empty"><BookMarked size={38}/><h3>{books.length ? 'No hay libros que coincidan' : 'Tu biblioteca está vacía'}</h3><p>{books.length ? 'Prueba otra búsqueda o cambia el filtro.' : 'Importa tus archivos EPUB o PDF para empezar a leer.'}</p>{!books.length && <button className="primary-btn" disabled={!api || importing} onClick={() => void importFiles()}><Upload size={16}/> Importar libros</button>}</div>}
       </section>
     </main>
-    {selected && <div className="modal-backdrop" onClick={() => setSelectedId(undefined)}><div className="detail-modal" role="dialog" aria-modal="true" aria-label="Detalles del libro" onClick={event => event.stopPropagation()}>
-      <button className="modal-close" aria-label="Cerrar" onClick={() => setSelectedId(undefined)}>×</button>
-      <div className="modal-cover" style={{background: coverColor(selected)}}>{selected.title}</div>
-      <div className="modal-copy"><h2>{selected.title}</h2><p>{selected.author} · {selected.format.toUpperCase()}</p>
-        <label>Título<input key={selected.id+'title'} defaultValue={selected.title} onBlur={event=>void update(selected.id,{title:event.target.value})}/></label>
-        <label>Autor<input key={selected.id+'author'} defaultValue={selected.author} onBlur={event=>void update(selected.id,{author:event.target.value})}/></label>
-        <label>Género<input key={selected.id+'genre'} defaultValue={selected.genre} onBlur={event=>void update(selected.id,{genre:event.target.value})}/></label>
-        <label>Estado<select value={selected.status} onChange={event => {const status = event.target.value as Status; void update(selected.id,{status})}}><option>Pendiente</option><option>En lectura</option><option>Leído</option></select></label>
-        <p>Progreso guardado: {selected.progress}%</p>
-        <button className="primary-btn full" onClick={()=>startReading(selected)}><BookOpen size={17}/> {selected.location ? 'Continuar lectura' : 'Leer ahora'}</button>
-      </div>
-    </div></div>}
+    {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={patch=>update(selected.id,patch)} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres}/>}
     {reading && <Reader key={reading.id} book={reading} onClose={()=>setReadingId(undefined)} onPosition={patch=>{void update(reading.id,patch)}}/>}
     {reading && error && <div className="reader-save-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Cerrar aviso"><X size={15}/></button></div>}
   </div>

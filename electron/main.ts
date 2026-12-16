@@ -1,9 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, session, Menu } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Library } from './library'
-import type { BookPatch } from './types'
+import type { BookPatch, ExtractedMetadata } from './types'
 
 const devUrl = process.env.VITE_DEV_SERVER_URL
 const rendererUrl = devUrl || pathToFileURL(join(__dirname, '../dist/index.html')).href
@@ -18,13 +18,14 @@ function assertRenderer(event: IpcMainInvokeEvent) {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 960, minWidth: 800, minHeight: 620,
-    backgroundColor: '#10141c', title: 'BookShelf',
+    backgroundColor: '#10141c', title: 'BookShelf', autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true
     }
   })
   mainWindow = win
+  win.setMenuBarVisibility(false)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event, url) => { if (url !== rendererUrl) event.preventDefault() })
   win.on('closed', () => { if (mainWindow === win) mainWindow = null })
@@ -34,6 +35,7 @@ function createWindow() {
 async function start() {
   const library = new Library(join(app.getPath('userData'), 'library'))
   await library.init()
+  Menu.setApplicationMenu(null)
   // Books are untrusted local documents. Prevent remote HTTP(S) requests from
   // their contents; only the Vite development origin is allowed in development.
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
@@ -52,6 +54,14 @@ async function start() {
   })
   ipcMain.handle('library:read', (event, id: string) => { assertRenderer(event); return library.read(id) })
   ipcMain.handle('library:update', (event, id: string, patch: BookPatch) => { assertRenderer(event); return library.update(id, patch) })
+  ipcMain.handle('library:cover', (event, id: string) => { assertRenderer(event); return library.readCover(id) })
+  ipcMain.handle('library:choose-cover', async (event, id: string) => {
+    assertRenderer(event)
+    const result = await dialog.showOpenDialog(mainWindow!, { properties: ['openFile'], filters: [{name:'Imágenes',extensions:['jpg','jpeg','png','webp']}] })
+    return result.canceled ? library.list().find(b=>b.id===id) : library.customCover(id, result.filePaths[0])
+  })
+  ipcMain.handle('library:metadata', (event, id: string, metadata: ExtractedMetadata, cover: ArrayBuffer | null, force?: boolean) => { assertRenderer(event); return library.applyMetadata(id,metadata,cover,force===true) })
+  ipcMain.handle('reader:fullscreen', (event, on: boolean) => { assertRenderer(event); mainWindow!.setFullScreen(on===true) })
   createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 }
