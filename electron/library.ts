@@ -61,6 +61,17 @@ export class Library {
     const temporary = this.catalog + '.' + randomUUID() + '.tmp'
     try {
       await writeFile(temporary, JSON.stringify({ version: 2, books: next, collections }, null, 2), { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+      // Preserve the last committed catalog before replacing it.
+      const backup = this.catalog + '.previous'
+      const backupTemp = backup + '.' + randomUUID() + '.tmp'
+      try {
+        try {
+          await copyFile(this.catalog, backupTemp, constants.COPYFILE_EXCL)
+          await rename(backupTemp, backup)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
+      } finally { await unlink(backupTemp).catch(() => {}) }
       await rename(temporary, this.catalog)
     } finally { await unlink(temporary).catch(() => {}) }
     this.books = next
