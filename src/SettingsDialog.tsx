@@ -1,30 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Download, HardDrive, Palette, Settings2, Upload, X } from 'lucide-react'
-import type { LibraryApi } from '../electron/types'
+import { Download, HardDrive, Palette, RefreshCw, Settings2, Upload, X } from 'lucide-react'
+import type { LibraryApi, UpdateStatus } from '../electron/types'
+import { UpdatesPanel } from './UpdatesPanel'
 import { libraryThemes, type useLibraryTheme } from './libraryTheme'
 import './settings.css'
 
 const tabs = [
   { id: 'appearance', label: 'Apariencia', icon: Palette },
-  { id: 'backups', label: 'Copias de seguridad', icon: HardDrive }
+  { id: 'backups', label: 'Copias de seguridad', icon: HardDrive },
+  { id: 'updates', label: 'Actualizaciones', icon: RefreshCw }
 ] as const
 type Tab = typeof tabs[number]['id']
 
 interface SettingsProps {
   api: LibraryApi
+  updates?: UpdateStatus
   appearance: ReturnType<typeof useLibraryTheme>
   close: () => void
 }
 
-export function SettingsDialog({ api, appearance, close }: SettingsProps) {
+export function SettingsDialog({ api, updates, appearance, close }: SettingsProps) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [tab, setTab] = useState<Tab>('appearance')
+  const [tab, setTab] = useState<Tab>(updates?.phase === 'ready' ? 'updates' : 'appearance')
   const [version, setVersion] = useState('…')
   const [operation, setOperation] = useState<'export' | 'restore' | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const busy = operation !== null
+  const busy = operation !== null || updates?.phase === 'installing'
 
   useEffect(() => {
     const element = dialog.current!
@@ -87,6 +90,7 @@ export function SettingsDialog({ api, appearance, close }: SettingsProps) {
             aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
             disabled={busy} onClick={() => setTab(id)}>
             <Icon size={16} aria-hidden="true"/>{label}
+            {id === 'updates' && updates?.phase === 'ready' && <span className="update-dot" aria-label="Actualización lista"/>}
           </button>
         )}
       </div>
@@ -127,6 +131,9 @@ export function SettingsDialog({ api, appearance, close }: SettingsProps) {
           <Upload size={16}/> {operation === 'restore' ? 'Restaurando…' : 'Importar copia de seguridad'}
         </button>
         {error && <p role="alert" className="dialog-error">{error}</p>}
+      </section>
+      <section role="tabpanel" id="panel-updates" aria-labelledby="tab-updates" hidden={tab !== 'updates'}>
+        {tab === 'updates' && <UpdatesPanel api={api} state={updates}/>}
       </section>
       <footer>BookShelf <span>Versión instalada: {version}</span></footer>
     </div>

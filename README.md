@@ -2,13 +2,21 @@
 
 Biblioteca electrónica personal con almacenamiento local. Instalador disponible para Windows de 64 bits.
 
-## Descargar BookShelf 1.0.0
+## Descargar BookShelf
 
 **[Descargar el instalador para Windows](https://github.com/alevegaa/bookshelf/releases/latest)**
 
-Abre la última versión publicada y descarga `BookShelf Setup 1.0.0.exe` desde Assets. No necesitas Node.js ni Git.
+Abre la última versión publicada y descarga el archivo `.exe` desde **Assets**. No necesitas Node.js ni Git.
 
 Ejecuta el instalador y sigue las instrucciones. Si ya tienes BookShelf, puedes conservar tu biblioteca o iniciar una instalación limpia. El instalador no está firmado digitalmente; Windows puede mostrar una advertencia.
+
+## Actualizaciones en Windows desde la versión 1.1.0
+
+Si usas la 1.0.0, instala la nueva versión manualmente una vez y elige conservar los datos. En **Configuración → Actualizaciones**, BookShelf busca y descarga versiones estables al arrancar y cada seis horas. Puedes desactivar esta opción y usar **Buscar actualizaciones** cuando quieras. Al terminar la descarga, pulsa **Instalar y reiniciar** o sigue leyendo y hazlo después. Las actualizaciones desde la aplicación conservan la biblioteca y los ajustes.
+
+Si el repositorio es privado, necesitas una cuenta con acceso. Pulsa **Crear token en GitHub**, limita el acceso a `alevegaa/bookshelf` y concede solo lectura de **Contents**. Introduce el token en la aplicación y pulsa **Guardar y comprobar**. Windows protege la credencial localmente fuera de la biblioteca y de las copias de seguridad. **Olvidar acceso** borra la copia del equipo. Si el token caduca, crea otro en GitHub.
+
+Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
 ## Versión 1.0.0
 
@@ -78,7 +86,7 @@ Para generar un PDF de prueba de 420 MiB sin guardar archivos binarios en Git: `
 
 Electron guarda los libros en `library/books`, las portadas en `library/covers`, las páginas CBR en `library/comics` y el catálogo, con las colecciones, el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. Eliminar un libro borra la copia gestionada y su portada, no el archivo de origen. Si el sistema operativo impide borrar algún archivo, se muestra un aviso. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
 
-El proceso principal controla el acceso a los archivos con IPC limitado y valida los identificadores. Se bloquean las solicitudes HTTP/HTTPS externas y los scripts de los EPUB. Usa archivos de fuentes de confianza.
+El proceso principal controla el acceso a los archivos con IPC limitado y valida los identificadores. El visor bloquea las solicitudes HTTP/HTTPS externas y los scripts de los EPUB. El actualizador consulta GitHub desde el proceso principal sin enviar información de los libros. Usa archivos de fuentes de confianza.
 
 ## Límites actuales
 
