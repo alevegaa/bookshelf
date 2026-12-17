@@ -1,4 +1,4 @@
-import { app, dialog, ipcMain, safeStorage, shell } from 'electron'
+import { app, dialog, ipcMain } from 'electron'
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
@@ -6,14 +6,12 @@ import { WindowsUpdates } from './updates'
 import type { UpdateStatus } from './types'
 import type { Library } from './library'
 
-const accessPage = 'https://github.com/settings/personal-access-tokens/new?name=BookShelf&target_name=alevegaa&contents=read'
-
 export async function registerUpdates(
   library: Library, getWindow: () => BrowserWindow | null,
   assertRenderer: (event: IpcMainInvokeEvent) => void
 ) {
   const supported = app.isPackaged && process.platform === 'win32' && process.arch === 'x64'
-  const unsupported: UpdateStatus = { phase: 'unsupported', automatic: false, connected: false }
+  const unsupported: UpdateStatus = { phase: 'unsupported', automatic: false }
   const updates = new WindowsUpdates({
     installed: app.getVersion(),
     directory: join(app.getPath('userData'), 'updates'),
@@ -22,12 +20,7 @@ export async function registerUpdates(
     notify(state) {
       const window = getWindow()
       if (window && !window.isDestroyed()) window.webContents.send('updates:changed', state)
-    },
-    encrypt: async token => {
-      if (!await safeStorage.isAsyncEncryptionAvailable()) throw new Error('Encryption unavailable')
-      return safeStorage.encryptStringAsync(token)
-    },
-    decrypt: async data => (await safeStorage.decryptStringAsync(data)).result
+    }
   })
 
   ipcMain.handle('updates:status', event => { assertRenderer(event); return supported ? updates.status : unsupported })
@@ -35,8 +28,6 @@ export async function registerUpdates(
   await updates.init()
   ipcMain.handle('updates:check', event => { assertRenderer(event); return updates.check() })
   ipcMain.handle('updates:automatic', (event, enabled: boolean) => { assertRenderer(event); return updates.setAutomatic(enabled) })
-  ipcMain.handle('updates:access-page', event => { assertRenderer(event); return shell.openExternal(accessPage) })
-  ipcMain.handle('updates:access', (event, token: string | null) => { assertRenderer(event); return updates.setAccess(token) })
   ipcMain.handle('updates:install', event => {
     assertRenderer(event)
     return updates.install(async version => {

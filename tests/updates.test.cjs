@@ -25,8 +25,6 @@ async function setup(t, respond, overrides = {}) {
       if (String(url) === api + '/latest') return Response.json(release)
       return respond ? respond(String(url), options) : new Response(bytes)
     },
-    encrypt: async token => Buffer.from(token).reverse(),
-    decrypt: async data => data.reverse().toString(),
     ...overrides
   }
   const updates = new WindowsUpdates(deps)
@@ -86,26 +84,40 @@ test('incomplete, oversized or corrupted downloads never leave an installer or p
   }
 })
 
-test('restricts redirects to GitHub asset servers and never forwards access credentials', async t => {
+test('checks and downloads public releases without cookies or authorization, including redirects', async t => {
   const cdn = 'https://release-assets.githubusercontent.com/download'
-  const token = 'github_pat_' + 'x'.repeat(28)
-  const { updates, calls, deps, states, directory } = await setup(t, url => url === cdn
+  const { updates, calls } = await setup(t, url => url === cdn
     ? new Response(bytes) : Response.redirect(cdn, 302))
-  await updates.setAccess(token)
+  await updates.check()
   assert.equal(updates.status.phase, 'ready')
-  assert.equal(calls[0].options.headers.Authorization, 'Bearer ' + token)
+  assert.deepEqual(calls.map(c => c.url), [api+'/latest',api+'/assets/17',cdn])
+  for (const { options } of calls) {
+    assert.equal(options.credentials, 'omit')
+    const headers = new Headers(options.headers)
+    assert.equal(headers.has('authorization'), false)
+    assert.equal(headers.has('cookie'), false)
+  }
   assert.equal(calls[1].options.redirect, 'manual')
-  assert.equal(calls[2].options.headers, undefined)
   assert.equal(calls[2].options.redirect, 'error')
-  assert.ok(!JSON.stringify(states).includes(token))
-  assert.ok(!(await readFile(join(directory,'github.bin'))).includes(token))
+})
+
+test('removes the old local credential on startup while preserving manual mode and other files', async t => {
+  const { updates, directory, deps, calls } = await setup(t)
+  await updates.setAutomatic(false)
+  await writeFile(join(directory,'github.bin'), 'legacy-data')
+  await writeFile(join(directory,'other.bin'), 'unrelated')
   const restarted = new WindowsUpdates(deps)
   await restarted.init()
+  assert.equal(restarted.status.automatic, false)
+  assert.deepEqual((await readdir(directory)).sort(), ['manual','other.bin'])
+  assert.equal(calls.length, 0)
   await restarted.check()
-  assert.equal(calls[3].options.headers.Authorization, 'Bearer ' + token)
-  await restarted.setAccess(null)
-  assert.equal(restarted.status.connected, false)
-  assert.deepEqual(await readdir(directory), [])
+  assert.equal(restarted.status.phase, 'ready')
+  assert.equal(await readFile(join(directory,'other.bin'), 'utf8'), 'unrelated')
+  assert.ok(calls.every(c => !new Headers(c.options.headers).has('authorization')))
+})
+
+test('only accepts secure redirects to GitHub asset servers', async t => {
   for (const url of ['http://release-assets.githubusercontent.com/insecure','https://objects.githubusercontent.com.invalid/fake','https://example.com/']) {
     const result = await setup(t, () => Response.redirect(url, 302))
     await result.updates.check()
@@ -114,20 +126,25 @@ test('restricts redirects to GitHub asset servers and never forwards access cred
   }
 })
 
-test('private access, an offline check and errors protecting credentials fail safely', async t => {
-  const { updates, directory, deps } = await setup(t, null, { request: async () => new Response(null,{status:404}) })
-  await updates.check()
-  assert.equal(updates.status.phase, 'access')
+test('HTTP errors and offline checks can be retried without asking for GitHub permissions', async t => {
+  const { updates, directory, deps, states } = await setup(t)
+  for (const status of [401, 403, 404, 429, 503]) {
+    deps.request = async () => new Response(null, { status })
+    await updates.check()
+    assert.equal(updates.status.phase, 'error')
+    assert.doesNotMatch(updates.status.message, /token|privado|permiso|conectar|iniciar sesión/i)
+    if (status === 429) assert.match(updates.status.message, /limitado/)
+  }
   deps.request = async () => { throw Error('private/details') }
   await updates.check()
   assert.equal(updates.status.phase, 'error')
   assert.doesNotMatch(updates.status.message, /private/)
-  deps.request = async () => Response.json(release)
-  deps.encrypt = async () => { throw Error('unavailable') }
-  await updates.setAccess('github_pat_'+'y'.repeat(30))
-  assert.equal(updates.status.phase, 'access')
-  assert.equal(updates.status.connected, false)
   assert.deepEqual(await readdir(directory), [])
+  deps.request = async () => Response.json({ ...release, tag_name: 'v1.9.9' })
+  await updates.check()
+  assert.equal(updates.status.phase, 'current')
+  assert.equal(updates.status.message, undefined)
+  assert.ok(states.every(s => !('connected' in s)))
 })
 
 test('manual-only preference survives restart, manual check still works, older release does not install', async t => {

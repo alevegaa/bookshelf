@@ -1,6 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { lstat, mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, open, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { UpdateStatus } from './types'
 
@@ -10,7 +10,6 @@ const maxBytes = 512 * 1024 * 1024
 const stable = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/
 const invalidRelease = 'No se pudo verificar el instalador de esta versión. Inténtalo más tarde.'
 class UpdateError extends Error {}
-class AccessError extends UpdateError {}
 
 interface Candidate { version: string; id: number; size: number; digest: string }
 interface Dependencies {
@@ -18,8 +17,6 @@ interface Dependencies {
   installed: string
   request: typeof fetch
   notify: (state: UpdateStatus) => void
-  encrypt: (token: string) => Promise<Buffer>
-  decrypt: (data: Buffer) => Promise<string>
 }
 
 export function selectUpdate(data: unknown, installed: string): Candidate | undefined {
@@ -58,22 +55,20 @@ async function verified(file: string, asset: Candidate) {
 }
 
 function ensureSuccess(response: Response) {
-  if ([401, 404].includes(response.status)) throw new AccessError('GitHub no ha dado acceso a la publicación. Comprueba los permisos del repositorio privado.')
-  if (response.status === 403 || response.status === 429) throw new AccessError('GitHub ha limitado el acceso. Revisa los permisos o inténtalo más tarde.')
+  if (response.status === 404) throw new UpdateError('La versión solicitada no está disponible. Vuelve a buscar actualizaciones más tarde.')
+  if (response.status === 403 || response.status === 429) throw new UpdateError('GitHub ha limitado las solicitudes. Inténtalo más tarde.')
   if (response.status !== 200 || !response.body) throw new UpdateError('GitHub no está disponible. Inténtalo más tarde.')
 }
 
 // The renderer never supplies an address, file name, digest or process arguments.
 export class WindowsUpdates {
-  private state: UpdateStatus = { phase: 'idle', automatic: true, connected: false }
+  private state: UpdateStatus = { phase: 'idle', automatic: true }
   private candidate?: Candidate
   private readonly installer: string
-  private readonly access: string
   private readonly manual: string
   private busy = false
   constructor(private readonly deps: Dependencies) {
     this.installer = join(deps.directory, 'BookShelf-update.exe')
-    this.access = join(deps.directory, 'github.bin')
     this.manual = join(deps.directory, 'manual')
   }
 
@@ -87,11 +82,14 @@ export class WindowsUpdates {
   async init() {
     try {
       await mkdir(this.deps.directory, { recursive: true, mode: 0o700 })
-      const exists = async (path: string) => lstat(path).then(() => true, error => {
-        if (error.code === 'ENOENT') return false
+      // Remove only the updater's 1.1.0 credential. Never read or decrypt it.
+      // A locked file can be retried next launch without blocking public updates.
+      await rm(join(this.deps.directory, 'github.bin'), { force: true }).catch(() => {})
+      const automatic = await lstat(this.manual).then(() => false, error => {
+        if (error.code === 'ENOENT') return true
         throw error
       })
-      this.send({ automatic: !await exists(this.manual), connected: await exists(this.access) })
+      this.send({ automatic })
       await rm(this.installer + '.part', { force: true })
     } catch {
       this.send({ phase: 'error', automatic: false, message: 'No se pudo preparar la carpeta de actualizaciones.' })
@@ -112,86 +110,48 @@ export class WindowsUpdates {
     if (enabled && this.state.phase !== 'ready') await this.check()
   }
 
-  private async credential() {
-    if (!this.state.connected) return
-    try { return await this.deps.decrypt(await readFile(this.access)) }
-    catch { throw new AccessError('No se pudo recuperar el acceso guardado. Vuelve a conectar GitHub.') }
-  }
-
-  private async saveCredential(token: string) {
-    const temp = this.access + '.' + randomUUID()
-    try {
-      await writeFile(temp, await this.deps.encrypt(token), { flag: 'wx', mode: 0o600 })
-      await rename(temp, this.access)
-      this.send({ connected: true })
-    } catch { throw new AccessError('Windows no pudo proteger el acceso. No se ha guardado la clave.') }
-    finally { await rm(temp, { force: true }).catch(() => {}) }
-  }
-
-  async setAccess(token: string | null) {
-    if (this.busy) return
-    if (token !== null) {
-      if (typeof token !== 'string' || !/^github_pat_[a-zA-Z0-9_]{20,250}$/.test(token)) {
-        this.send({ message: 'Usa un token de acceso específico de GitHub (fine-grained).' })
-        return
-      }
-      return this.check(token)
-    }
-    this.busy = true
-    try {
-      await rm(this.access, { force: true })
-      this.candidate = undefined
-      this.send({ connected: false, phase: 'idle', checkedAt: undefined, version: undefined, message: undefined })
-      await rm(this.installer, { force: true })
-    } catch { this.send({ message: 'No se pudieron borrar todos los archivos de actualización.' }) }
-    finally { this.busy = false }
-  }
-
-  async check(newToken?: string) {
+  async check() {
     if (this.busy) return
     this.busy = true
     this.candidate = undefined
     this.send({ phase: 'checking', version: undefined, percent: undefined, message: undefined })
     try {
-      const token = newToken ?? await this.credential()
-      const headers: Record<string, string> = { 'User-Agent': 'BookShelf-Windows', Accept: 'application/vnd.github+json' }
-      if (token) headers.Authorization = 'Bearer ' + token
       const response = await this.deps.request(releases + '/latest', {
-        headers, redirect: 'error', signal: AbortSignal.timeout(20000)
+        headers: { 'User-Agent': 'BookShelf-Windows', Accept: 'application/vnd.github+json' },
+        credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(20000)
       })
       ensureSuccess(response)
       const asset = selectUpdate(await response.json(), this.deps.installed)
-      if (newToken) await this.saveCredential(newToken)
       this.send({ checkedAt: Date.now() })
       if (!asset) {
         await rm(this.installer, { force: true }).catch(() => {})
         this.send({ phase: 'current' })
         return
       }
-      if (!await verified(this.installer, asset)) await this.download(asset, headers)
+      if (!await verified(this.installer, asset)) await this.download(asset)
       this.candidate = asset
       this.send({ phase: 'ready', version: asset.version, percent: 100 })
     } catch (error) {
       this.send({
-        phase: error instanceof AccessError ? 'access' : 'error',
+        phase: 'error',
         message: error instanceof UpdateError ? error.message : 'No se pudo completar la actualización. Comprueba la conexión y el espacio disponible.'
       })
     } finally { this.busy = false }
   }
 
-  private async download(asset: Candidate, headers: Record<string, string>) {
+  private async download(asset: Candidate) {
     this.send({ phase: 'downloading', version: asset.version, percent: 0 })
     const signal = AbortSignal.timeout(20 * 60 * 1000)
     let response = await this.deps.request(releases + '/assets/' + asset.id, {
-      signal, redirect: 'manual', headers: { ...headers, Accept: 'application/octet-stream' }
+      headers: { 'User-Agent': 'BookShelf-Windows', Accept: 'application/octet-stream' },
+      credentials: 'omit', signal, redirect: 'manual'
     })
     if (response.status === 302) {
       const url = new URL(response.headers.get('location') ?? '')
       if (url.protocol !== 'https:' || !downloadHosts.has(url.hostname) || url.port || url.username || url.password) {
         throw new UpdateError(invalidRelease)
       }
-      // Never forward the GitHub authorization header to the asset CDN.
-      response = await this.deps.request(url, { signal, redirect: 'error' })
+      response = await this.deps.request(url, { credentials: 'omit', signal, redirect: 'error' })
     }
     ensureSuccess(response)
     const temp = this.installer + '.part'

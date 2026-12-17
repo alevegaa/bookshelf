@@ -51,9 +51,8 @@ export interface Collection { id: string; name: string; bookIds: string[] }
 export interface CollectionDraft { name: string; bookIds: string[] }
 export interface DeleteBookResult { books: Book[]; collections: Collection[]; warnings: string[] }
 export interface UpdateStatus {
-  phase: 'unsupported' | 'idle' | 'checking' | 'current' | 'access' | 'downloading' | 'ready' | 'installing' | 'error'
+  phase: 'unsupported' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'installing' | 'error'
   automatic: boolean
-  connected: boolean
   version?: string
   percent?: number
   checkedAt?: number
@@ -66,8 +65,6 @@ export interface LibraryApi {
   checkForUpdates(): Promise<void>
   setAutomaticUpdates(enabled: boolean): Promise<void>
   installUpdate(): Promise<void>
-  openUpdateAccess(): Promise<void>
-  setUpdateAccess(token: string | null): Promise<void>
   getVersion(): Promise<string>
   exportBackup(): Promise<string | null>
   restoreBackup(): Promise<string | null>

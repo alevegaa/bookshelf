@@ -14,7 +14,7 @@ Ejecuta el instalador y sigue las instrucciones. Si ya tienes BookShelf, puedes 
 
 Si usas la 1.0.0, instala la nueva versión manualmente una vez y elige conservar los datos. En **Configuración → Actualizaciones**, BookShelf busca y descarga versiones estables al arrancar y cada seis horas. Puedes desactivar esta opción y usar **Buscar actualizaciones** cuando quieras. Al terminar la descarga, pulsa **Instalar y reiniciar** o sigue leyendo y hazlo después. Las actualizaciones desde la aplicación conservan la biblioteca y los ajustes.
 
-Si el repositorio es privado, necesitas una cuenta con acceso. Pulsa **Crear token en GitHub**, limita el acceso a `alevegaa/bookshelf` y concede solo lectura de **Contents**. Introduce el token en la aplicación y pulsa **Guardar y comprobar**. Windows protege la credencial localmente fuera de la biblioteca y de las copias de seguridad. **Olvidar acceso** borra la copia del equipo. Si el token caduca, crea otro en GitHub.
+Las actualizaciones se descargan directamente desde la publicación pública de BookShelf. A partir de la versión 1.1.1, la aplicación elimina al iniciarse la credencial local que pudiera haber guardado la 1.1.0. Si en la 1.1.0 falla la búsqueda con una credencial antigua, pulsa **Olvidar acceso** y vuelve a buscar actualizaciones.
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
