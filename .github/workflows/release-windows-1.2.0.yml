@@ -1,0 +1,50 @@
+name: Publish Windows 1.2.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-windows-1.2.0.yml']
+
+# Promote the exact Windows installer tested in PR #7 (run 50153490835).
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: 09818b17fc6562b53f5af29cb9d96a33f08b100c
+      INSTALLER: BookShelf.Setup.1.2.0.exe
+    steps:
+      - name: Verify the tested archive and the installer checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = "b82db871de643c940e9fb1a3cb6fe63ad8542ff1"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17162198777/zip" -o tested.zip
+          echo 'c57bab65b5758031ec7090f34714382b89aaff45d5c812fd81d72264f7ad81a4  tested.zip' | sha256sum --check
+          unzip -p tested.zip 'BookShelf Setup 1.2.0.exe' > "$INSTALLER"
+          expected=$(unzip -p tested.zip SHA256.txt | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  $INSTALLER" > SHA256.txt
+          sha256sum --check SHA256.txt
+          cat SHA256.txt
+      - name: Publish stable Windows release
+        shell: bash
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Tu año en libros
+
+          Entra en **Estadísticas** para consultar tus libros terminados por mes y año, las páginas leídas, el tiempo de lectura y la media diaria. Descubre tus rachas y los autores y géneros que más lees. Fija tu objetivo anual y recorre tu resumen interactivo.
+
+          El registro de sesiones comienza con esta versión y se guarda en tu equipo. Para incluir un libro que ya habías terminado, añade su fecha de finalización en **Detalles**. Las páginas de los EPUB se estiman según la distribución del texto en pantalla.
+
+          ## Actualización para Windows de 64 bits
+
+          En BookShelf abre **Configuración → Actualizaciones → Buscar actualizaciones**. También puedes descargar **BookShelf.Setup.1.2.0.exe** y elegir conservar tus datos. El instalador sigue sin firma digital, por lo que Windows puede mostrar un aviso de editor desconocido.
+          NOTES
+          gh release create v1.2.0 "$INSTALLER" SHA256.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" --title "BookShelf 1.2.0" --notes-file notes.md --latest
