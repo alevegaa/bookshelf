@@ -10,7 +10,7 @@ import { colorNames, defaults, emptyControls, highlightColors } from './model'
 import type { ReaderSettings, SearchHit, TextSelection, PageInfo } from './model'
 import './reader.css'
 
-export interface ReaderProps { book:Book; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
+export interface ReaderProps { book:Book; backLabel?:'Inicio'|'Biblioteca'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
 type Panel = 'toc'|'search'|'marks'|null
 function loadSettings(comic:boolean): ReaderSettings {
   try {
@@ -39,7 +39,7 @@ function PdfPageJump({info,jump}:{info:PageInfo;jump:(page:number)=>void}){
   }
   return <label className="reader-page-jump" title="Ir a la página"><input aria-label="Ir a la página" type="number" min={1} max={info.total} value={editing?draft:String(info.current)} onFocus={()=>{editingRef.current=true;setDraft(String(info.current));setEditing(true)}} onChange={event=>setDraft(event.currentTarget.value)} onBlur={event=>submit(event.currentTarget.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();submit(event.currentTarget.value);event.currentTarget.blur()}}}/><span> / {info.total}</span></label>
 }
-export function Reader({book,onPosition,onClose,onQuote}:ReaderProps) {
+export function Reader({book,backLabel='Biblioteca',onPosition,onClose,onQuote}:ReaderProps) {
   const [data,setData]=useState<ArrayBuffer>()
   const [error,setError]=useState('')
   const [trackingError, setTrackingError] = useState(false)
@@ -162,7 +162,7 @@ export function Reader({book,onPosition,onClose,onQuote}:ReaderProps) {
   return <section className={'reader-shell theme-'+settings.theme+' texture-'+settings.texture+(focus?' reader-focus':'')}>
     {trackingError && <div className="reader-save-error" role="alert">No se pudo registrar la lectura.<button aria-label="Cerrar aviso" onClick={()=>setTrackingError(false)}><X size={15}/></button></div>}
     {!focus&&<header className="reader-top">
-      <button className="reader-button" aria-label="Biblioteca" onClick={onClose}><ArrowLeft size={18}/> <span>Biblioteca</span></button>
+      <button className="reader-button" aria-label={backLabel} onClick={onClose}><ArrowLeft size={18}/> <span>{backLabel}</span></button>
       <div className="reader-heading"><BookOpen size={18}/><div><strong>{book.title}</strong><small>{book.format.toUpperCase()} · {book.author}{book.format==='epub'&&pageInfo? ' · Pág. '+pageInfo.current+' de '+pageInfo.total+' en el capítulo':''}</small></div></div>
       <div className="reader-tools">
         {book.format==='epub'&&<button className={'reader-button '+(panel==='toc'?'active':'')} onClick={()=>togglePanel('toc')} aria-label="Índice" title="Índice"><ListTree size={18}/></button>}
@@ -190,7 +190,7 @@ export function Reader({book,onPosition,onClose,onQuote}:ReaderProps) {
         <button className="saved-mark-link" onClick={()=>controls.current.jump(mark.location)}><span className="mark-label" style={{color:mark.kind==='bookmark'?'var(--accent)':highlightColors[mark.color||'yellow']}}>{mark.kind==='bookmark'?'Marcador':mark.kind==='highlight'?'Subrayado':'Nota'} {mark.location.kind!=='epub'?'· Pág. '+mark.location.page:''}</span>{mark.text&&<span>{mark.text}</span>}{mark.note&&<span className="mark-note">{mark.note}</span>}</button>
         {editing===mark.id?<div className="mark-edit"><textarea defaultValue={mark.note||''} aria-label="Editar nota" onBlur={e=>{modify(marksRef.current.map(m=>m.id===mark.id?{...m,note:e.target.value}:m));setEditing(undefined)}} autoFocus/><small>Se guarda al salir del campo</small></div>:<div className="mark-edit-actions"><button title="Editar nota" onClick={()=>setEditing(mark.id)}><StickyNote size={14}/></button><button title="Eliminar anotación" onClick={()=>modify(marksRef.current.filter(m=>m.id!==mark.id))}><Trash2 size={14}/></button></div>}
       </div>)}</aside>}
-      {error?<div className="reader-message" role="alert"><h2>No se pudo abrir el libro</h2><p>{error}</p><button className="reader-button" onClick={onClose}>Volver a la biblioteca</button></div>:comic?<ComicReader book={book} settings={settings} controls={controls} onPosition={save} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:book.format==='pdf'?<PdfReader book={book} settings={settings} controls={controls} onPosition={save} annotations={marks} onSelection={choose} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:!data?<div className="reader-message" role="status">Abriendo libro…</div>:<EpubReader book={book} data={data} settings={settings} tocOpen={panel==='toc'&&!focus} controls={controls} onPosition={save} annotations={marks} onSelection={choose} onEscape={()=>exitFocusRef.current()} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>}
+      {error?<div className="reader-message" role="alert"><h2>No se pudo abrir el libro</h2><p>{error}</p><button className="reader-button" onClick={onClose}>{backLabel==='Inicio'?'Volver a Inicio':'Volver a la biblioteca'}</button></div>:comic?<ComicReader book={book} settings={settings} controls={controls} onPosition={save} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:book.format==='pdf'?<PdfReader book={book} settings={settings} controls={controls} onPosition={save} annotations={marks} onSelection={choose} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:!data?<div className="reader-message" role="status">Abriendo libro…</div>:<EpubReader book={book} data={data} settings={settings} tocOpen={panel==='toc'&&!focus} controls={controls} onPosition={save} annotations={marks} onSelection={choose} onEscape={()=>exitFocusRef.current()} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>}
     </div>
   </section>
 }

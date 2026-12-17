@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookCheck, BookOpen, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Flame,
-  LibraryBig, Pencil, Tags, Target, TrendingUp, UsersRound, X } from 'lucide-react'
+import { BookCheck, BookOpen, CalendarDays, ChevronDown, CircleHelp, Clock3, Flame,
+  LibraryBig, Pencil, Tags, TrendingUp, UsersRound, X } from 'lucide-react'
 import type { Book, LibraryApi } from '../../electron/types'
-import { emptyHistory, localDay, summarize, yearsWithData, type ReadingHistory, type Summary } from '../../electron/readingStats'
+import { summarize, yearsWithData, type Summary } from '../../electron/readingStats'
 import { count, duration, monthNames, number } from './format'
+import { ReadingGoal } from './ReadingGoal'
+import { useReadingHistory } from './useReadingHistory'
 import { AnnualRecap, RecapBanner } from './AnnualRecap'
 import './statistics.css'
 
@@ -51,56 +53,6 @@ function MonthChart({ data, today }: { data: Summary; today: string }) {
   </section>
 }
 
-function Goal({ data, save }: { data: Summary; save?: (value: number | null) => Promise<void> }) {
-  const [editing, setEditing] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [draft, setDraft] = useState('')
-  const [error, setError] = useState('')
-  const { goal, finished } = data
-  const pct = goal ? Math.floor(finished * 100 / goal) : 0
-  const remaining = (goal ?? 0) - finished
-  const start = () => { setDraft(goal ? String(goal) : ''); setEditing(true); setError('') }
-  const submit = async (value: number | null) => {
-    if (!save || pending) return
-    setPending(true)
-    setError('')
-    try { await save(value); setEditing(false) }
-    catch (err) { setError(err instanceof Error ? err.message : 'No se pudo guardar el objetivo.') }
-    finally { setPending(false) }
-  }
-  return <section className="reading-panel annual-goal">
-    <div className="goal-head">
-      <h2><Target size={17}/> Objetivo anual</h2>
-      {goal && !editing && <button className="edit-goal" aria-label="Editar objetivo" title="Editar objetivo" onClick={start}><Pencil size={15}/></button>}
-    </div>
-    {editing ? <form onSubmit={event => {event.preventDefault(); void submit(Number(draft))}}>
-      <label htmlFor="book-goal">Libros que quieres terminar en {data.year}</label>
-      <div className="goal-form-row">
-        <input id="book-goal" required autoFocus type="number" min={1} max={9999} step={1} value={draft}
-          disabled={pending} onChange={event => setDraft(event.currentTarget.value)}/>
-        <button className="primary-btn" disabled={pending}>Guardar</button>
-        <button className="edit-goal" type="button" aria-label="Cancelar" disabled={pending} onClick={() => setEditing(false)}><X size={16}/></button>
-      </div>
-      {!!goal && <button className="remove-goal" type="button" disabled={pending} onClick={() => void submit(null)}>Quitar objetivo</button>}
-      {error && <p role="alert" className="dialog-error">{error}</p>}
-    </form> : goal ? <div className="goal-content" role="status">
-      <div className="goal-ring">
-        <svg viewBox="0 0 80 80" aria-hidden="true">
-          <circle cx="40" cy="40" r="35"/>
-          <circle cx="40" cy="40" r="35" pathLength="100" strokeDasharray={Math.min(100, pct) + ' 100'}/>
-        </svg>
-        {pct >= 100 ? <Check size={26} aria-label="Conseguido"/> : pct + '%'}
-      </div>
-      <div><strong>{number(finished)} de {count(goal, 'libro')}</strong>
-        <p>{remaining > 0 ? (remaining === 1 ? 'Te queda un libro' : 'Te quedan ' + number(remaining)) : '¡Objetivo cumplido!'}</p>
-      </div>
-    </div> : <div className="no-goal">
-      <p>¿Cuántos libros quieres terminar en {data.year}?</p>
-      <button className="tool-btn" disabled={!save} onClick={start}>Fijar objetivo</button>
-    </div>}
-  </section>
-}
-
 function Rankings({ rows, authors = false }: { rows: Summary['authors']; authors?: boolean }) {
   const Icon = authors ? UsersRound : Tags
   return <section className="reading-panel reading-rank">
@@ -137,22 +89,11 @@ function ReadingHelp({ close }: { close: () => void }) {
 }
 
 export function Statistics({ books, api, editBook }: Props) {
-  const [today, setToday] = useState(() => localDay())
+  const { today, history, setHistory, error } = useReadingHistory(api)
   const currentYear = Number(today.slice(0, 4))
   const [year, setYear] = useState(currentYear)
-  const [history, setHistory] = useState<ReadingHistory>()
-  const [error, setError] = useState('')
   const [help, setHelp] = useState(false)
   const [recap, setRecap] = useState(false)
-  useEffect(() => {
-    let active = true
-    if (!api) setHistory(emptyHistory())
-    else void api.getReadingHistory().then(value => {
-      if (active) setHistory(value)
-    }).catch(() => { if (active) setError('No se pudo cargar el historial de lectura.') })
-    const timer = setInterval(() => setToday(localDay()), 30000)
-    return () => { active = false; clearInterval(timer) }
-  }, [api])
   const data = useMemo(() => history && summarize(books, history, year, today), [history, books, year, today])
   const years = useMemo(() => history ? yearsWithData(books, history, today) : [year], [history, books, today, year])
   if (!data) return <div className="content"><p role={error ? 'alert' : 'status'}>{error || 'Cargando estadísticas…'}</p></div>
@@ -186,7 +127,7 @@ export function Statistics({ books, api, editBook }: Props) {
       <div className="stats-center">
         <MonthChart key={year} data={data} today={today}/>
         <div className="stats-side">
-          <Goal key={year} data={data} save={api && (async value => setHistory(await api.setReadingGoal(year, value)))}/>
+          <ReadingGoal key={year} data={data} save={api && (async value => setHistory(await api.setReadingGoal(year, value)))}/>
           <section className="reading-panel streak-block">
             <span><Flame size={24}/></span>
             <div><h2>{year === currentYear ? 'Racha actual' : 'Mejor racha'}</h2>
