@@ -3,7 +3,10 @@ import { useState } from 'react'
 export const libraryThemes = [
   { id: 'default', label: 'Predeterminado' },
   { id: 'dark', label: 'Oscuro' },
-  { id: 'light', label: 'Claro' }
+  { id: 'light', label: 'Claro' },
+  { id: 'black-red', label: 'Negro y rojo' },
+  { id: 'white-red', label: 'Blanco y rojo' },
+  { id: 'christmas', label: 'Navideño' }
 ] as const
 export type LibraryTheme = typeof libraryThemes[number]['id']
 
