@@ -1,3 +1,5 @@
+import type { ReadingHistory } from './readingStats'
+
 export type Format = 'epub' | 'pdf' | 'cbr'
 export type Status = 'Pendiente' | 'En lectura' | 'Leído'
 export type Location = { kind: 'epub'; cfi: string } | { kind: 'pdf'; page: number } | { kind: 'cbr'; page: number }
@@ -35,6 +37,7 @@ export interface Book {
   favorite: boolean
   location?: Location
   addedAt: string
+  finishedOn?: string
   originalTitle?: string
   metadataScanned?: boolean
   coverSource?: 'automatic' | 'custom'
@@ -43,7 +46,7 @@ export interface Book {
   annotations?: Annotation[]
   journal?: ReadingJournal
 }
-export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations' | 'journal'>> & { appendQuote?: BookQuote }
+export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations' | 'journal'>> & { appendQuote?: BookQuote; finishedOn?: string | null }
 export interface ExtractedMetadata { title?: string; author?: string; subjects?: string[] }
 export interface ImportResult { books: Book[]; collections: Collection[]; errors: string[] }
 export interface ComicPage { bytes: ArrayBuffer; mime: string }
@@ -60,6 +63,9 @@ export interface UpdateStatus {
 }
 
 export interface LibraryApi {
+  getReadingHistory(): Promise<ReadingHistory>
+  setReadingGoal(year: number, books: number | null): Promise<ReadingHistory>
+  showReadingPages(id: string, pages: string[]): Promise<void>
   getUpdateStatus(): Promise<UpdateStatus>
   onUpdateStatus(listener: (state: UpdateStatus) => void): () => void
   checkForUpdates(): Promise<void>

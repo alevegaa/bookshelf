@@ -2,6 +2,9 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { LibraryApi, UpdateStatus } from './types'
 
 const api: LibraryApi = {
+  getReadingHistory: () => ipcRenderer.invoke('reading:history'),
+  setReadingGoal: (year, books) => ipcRenderer.invoke('reading:goal', year, books),
+  showReadingPages: (id, pages) => ipcRenderer.invoke('reading:pages', id, pages),
   getUpdateStatus: () => ipcRenderer.invoke('updates:status'),
   onUpdateStatus: listener => {
     const receive = (_event: Electron.IpcRendererEvent, state: UpdateStatus) => listener(state)

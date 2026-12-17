@@ -11,7 +11,7 @@ export const defaults: ReaderSettings = {theme:'light',texture:'paper',epubScale
 export interface TextSelection {location:MarkLocation;text:string}
 export interface SearchHit {location:Location;text:string;label:string}
 export interface PageInfo { current:number;total:number;chapter?:boolean }
-export interface ReaderPageUi { progress:number; progressVisible:boolean; onActivity:()=>void; onPageInfo:(info:PageInfo)=>void }
+export interface ReaderPageUi { onPages:(pages:string[])=>void; progress:number; progressVisible:boolean; onActivity:()=>void; onPageInfo:(info:PageInfo)=>void }
 export type SavePosition = (patch:BookPatch)=>void
 export interface ReaderControls {
   next(direction:-1|1):void

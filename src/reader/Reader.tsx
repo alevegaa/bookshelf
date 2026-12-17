@@ -42,6 +42,11 @@ function PdfPageJump({info,jump}:{info:PageInfo;jump:(page:number)=>void}){
 export function Reader({book,onPosition,onClose,onQuote}:ReaderProps) {
   const [data,setData]=useState<ArrayBuffer>()
   const [error,setError]=useState('')
+  const [trackingError, setTrackingError] = useState(false)
+  const showPages = useCallback((pages: string[]) => {
+    void window.bookshelf?.showReadingPages(book.id, pages).catch(() => setTrackingError(true))
+  }, [book.id])
+  useEffect(() => () => showPages([]), [showPages])
   const comic=book.format==='cbr'
   const [settings,setSettings]=useState(()=>loadSettings(comic))
   const persistedSettings=useRef(settings)
@@ -155,8 +160,9 @@ export function Reader({book,onPosition,onClose,onQuote}:ReaderProps) {
   const changeScale=(delta:number)=>setSettings(s=>book.format==='epub'?{...s,epubScale:Math.min(200,Math.max(70,s.epubScale+delta))}:{...s,pdfScale:Math.min(300,Math.max(50,s.pdfScale+delta))})
   const patchSettings=(patch:Partial<ReaderSettings>)=>setSettings(s=>({...s,...patch}))
   return <section className={'reader-shell theme-'+settings.theme+' texture-'+settings.texture+(focus?' reader-focus':'')}>
+    {trackingError && <div className="reader-save-error" role="alert">No se pudo registrar la lectura.<button aria-label="Cerrar aviso" onClick={()=>setTrackingError(false)}><X size={15}/></button></div>}
     {!focus&&<header className="reader-top">
-      <button className="reader-button" onClick={onClose}><ArrowLeft size={18}/> <span>Biblioteca</span></button>
+      <button className="reader-button" aria-label="Biblioteca" onClick={onClose}><ArrowLeft size={18}/> <span>Biblioteca</span></button>
       <div className="reader-heading"><BookOpen size={18}/><div><strong>{book.title}</strong><small>{book.format.toUpperCase()} · {book.author}{book.format==='epub'&&pageInfo? ' · Pág. '+pageInfo.current+' de '+pageInfo.total+' en el capítulo':''}</small></div></div>
       <div className="reader-tools">
         {book.format==='epub'&&<button className={'reader-button '+(panel==='toc'?'active':'')} onClick={()=>togglePanel('toc')} aria-label="Índice" title="Índice"><ListTree size={18}/></button>}
@@ -184,7 +190,7 @@ export function Reader({book,onPosition,onClose,onQuote}:ReaderProps) {
         <button className="saved-mark-link" onClick={()=>controls.current.jump(mark.location)}><span className="mark-label" style={{color:mark.kind==='bookmark'?'var(--accent)':highlightColors[mark.color||'yellow']}}>{mark.kind==='bookmark'?'Marcador':mark.kind==='highlight'?'Subrayado':'Nota'} {mark.location.kind!=='epub'?'· Pág. '+mark.location.page:''}</span>{mark.text&&<span>{mark.text}</span>}{mark.note&&<span className="mark-note">{mark.note}</span>}</button>
         {editing===mark.id?<div className="mark-edit"><textarea defaultValue={mark.note||''} aria-label="Editar nota" onBlur={e=>{modify(marksRef.current.map(m=>m.id===mark.id?{...m,note:e.target.value}:m));setEditing(undefined)}} autoFocus/><small>Se guarda al salir del campo</small></div>:<div className="mark-edit-actions"><button title="Editar nota" onClick={()=>setEditing(mark.id)}><StickyNote size={14}/></button><button title="Eliminar anotación" onClick={()=>modify(marksRef.current.filter(m=>m.id!==mark.id))}><Trash2 size={14}/></button></div>}
       </div>)}</aside>}
-      {error?<div className="reader-message" role="alert"><h2>No se pudo abrir el libro</h2><p>{error}</p><button className="reader-button" onClick={onClose}>Volver a la biblioteca</button></div>:comic?<ComicReader book={book} settings={settings} controls={controls} onPosition={save} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo}/>:book.format==='pdf'?<PdfReader book={book} settings={settings} controls={controls} onPosition={save} annotations={marks} onSelection={choose} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo}/>:!data?<div className="reader-message" role="status">Abriendo libro…</div>:<EpubReader book={book} data={data} settings={settings} tocOpen={panel==='toc'&&!focus} controls={controls} onPosition={save} annotations={marks} onSelection={choose} onEscape={()=>exitFocusRef.current()} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo}/>}
+      {error?<div className="reader-message" role="alert"><h2>No se pudo abrir el libro</h2><p>{error}</p><button className="reader-button" onClick={onClose}>Volver a la biblioteca</button></div>:comic?<ComicReader book={book} settings={settings} controls={controls} onPosition={save} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:book.format==='pdf'?<PdfReader book={book} settings={settings} controls={controls} onPosition={save} annotations={marks} onSelection={choose} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:!data?<div className="reader-message" role="status">Abriendo libro…</div>:<EpubReader book={book} data={data} settings={settings} tocOpen={panel==='toc'&&!focus} controls={controls} onPosition={save} annotations={marks} onSelection={choose} onEscape={()=>exitFocusRef.current()} progress={progress} progressVisible={progressVisible} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>}
     </div>
   </section>
 }

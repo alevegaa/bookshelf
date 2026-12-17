@@ -3,6 +3,7 @@ import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Library } from './library'
+import { registerReading } from './readingIpc'
 import { registerUpdates } from './updateIpc'
 import type { BookPatch, CollectionDraft, ExtractedMetadata } from './types'
 
@@ -16,7 +17,7 @@ function assertRenderer(event: IpcMainInvokeEvent) {
   }
 }
 
-function createWindow() {
+function createWindow(trackReading: (win: BrowserWindow) => void) {
   const win = new BrowserWindow({
     width: 1440, height: 960, minWidth: 800, minHeight: 620,
     backgroundColor: '#10141c', title: 'BookShelf', autoHideMenuBar: true,
@@ -26,6 +27,7 @@ function createWindow() {
     }
   })
   mainWindow = win
+  trackReading(win)
   win.setMenuBarVisibility(false)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event, url) => { if (url !== rendererUrl) event.preventDefault() })
@@ -91,8 +93,9 @@ async function start() {
   ipcMain.handle('library:metadata', (event, id: string, metadata: ExtractedMetadata, cover: ArrayBuffer | null, force?: boolean) => { assertRenderer(event); return library.applyMetadata(id,metadata,cover,force===true) })
   ipcMain.handle('reader:fullscreen', (event, on: boolean) => { assertRenderer(event); mainWindow!.setFullScreen(on===true) })
   await registerUpdates(library, () => mainWindow, assertRenderer)
-  createWindow()
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
+  const trackReading = registerReading(library, assertRenderer)
+  createWindow(trackReading)
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(trackReading) })
 }
 
 if (!app.requestSingleInstanceLock()) {

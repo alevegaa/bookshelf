@@ -95,7 +95,7 @@ async function searchPdf(pdf:PDFDocumentProxy,query:string,signal:AbortSignal):P
   }
   return result
 }
-export function PdfReader({book,settings,controls,onPosition,annotations,onSelection,progress,progressVisible,onActivity,onPageInfo}:Props){
+export function PdfReader({book,settings,controls,onPosition,annotations,onSelection,progress,progressVisible,onActivity,onPageInfo,onPages}:Props){
   const viewportRef=useRef<HTMLDivElement>(null)
   const activity=useRef(onActivity);activity.current=onActivity
   const [pdf,setPdf]=useState<PDFDocumentProxy>()
@@ -107,7 +107,8 @@ export function PdfReader({book,settings,controls,onPosition,annotations,onSelec
   const spread=settings.spread&&size.width>=580
   const numPages=pdf?.numPages||1
   const pages=spread&&page<numPages?[page,page+1]:[page]
-  const lastSaved=useRef('')
+  const readyPages=useRef(new Set<number>())
+  const [ready,setReady]=useState(0)
   useEffect(()=>{
     const element=viewportRef.current
     if(!element)return
@@ -146,17 +147,22 @@ export function PdfReader({book,settings,controls,onPosition,annotations,onSelec
     return()=>{controls.current={...emptyControls}}
   },[pdf,controls,spread])
   useEffect(()=>{viewportRef.current?.scrollTo({top:0,left:0})},[page])
-  const onRendered=()=>{
-    if(!pdf)return
-    const last=Math.min(numPages,page+(spread?1:0))
-    const key=page+':'+last
-    if(lastSaved.current===key)return
-    lastSaved.current=key
-    save.current({location:{kind:'pdf',page},progress:Math.round(last/numPages*100),status:last===numPages?'Leído':'En lectura'})
+  const onRendered=(p:number)=>{
+    if(readyPages.current.has(p))return
+    readyPages.current.add(p)
+    setReady(n=>n+1)
   }
+  useEffect(()=>{
+    if(!pdf)return
+    readyPages.current=new Set([...readyPages.current].filter(p=>pages.includes(p)))
+    if(!pages.every(p=>readyPages.current.has(p))){onPages([]);return}
+    onPages(pages.map(String))
+    const last=Math.min(numPages,page+(spread?1:0))
+    save.current({location:{kind:'pdf',page},progress:Math.round(last/numPages*100),status:last===numPages?'Leído':'En lectura'})
+  },[pdf,page,spread,ready,onPages,numPages])
   return <div className="pdf-layout">
     <div ref={viewportRef} className={'pdf-viewport'+(settings.fit==='page'&&settings.pdfScale<=100?' fit-page':'')}>
-      {error?<div className="reader-message" role="alert"><h2>No se pudo leer el PDF</h2><p>{error}</p></div>:!pdf?<div className="reader-message" role="status">Cargando PDF…</div>:<div className="pdf-spread">{pages.map((p,index)=><PdfPage key={p} pdf={pdf} page={p} size={{width:(size.width-(pages.length-1)*16)/pages.length,height:size.height}} settings={settings} annotations={annotations} onSelection={onSelection} onRendered={index===0?onRendered:()=>{}}/>)}</div>}
+      {error?<div className="reader-message" role="alert"><h2>No se pudo leer el PDF</h2><p>{error}</p></div>:!pdf?<div className="reader-message" role="status">Cargando PDF…</div>:<div className="pdf-spread">{pages.map(p=><PdfPage key={p} pdf={pdf} page={p} size={{width:(size.width-(pages.length-1)*16)/pages.length,height:size.height}} settings={settings} annotations={annotations} onSelection={onSelection} onRendered={()=>onRendered(p)}/>)}</div>}
     </div>
     {pdf&&!error&&<ReaderProgress progress={progress} visible={progressVisible}/>}
   </div>

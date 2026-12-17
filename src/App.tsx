@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
+import { ChartColumn, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
 import type { Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft, UpdateStatus } from '../electron/types'
 import { formatBookRating } from '../electron/types'
 import { sortBooks, bookSortOptions, parseBookSort, getBookSortOption, reverseBookSort, isAscendingBookSort } from '../electron/librarySort'
 import type { BookSort } from '../electron/librarySort'
+import { Statistics } from './statistics/Statistics'
 import { Reader } from './reader/Reader'
 import { BookDetails } from './BookDetails'
 import { ReadingJournalDialog } from './ReadingJournalDialog'
@@ -21,6 +22,7 @@ const sortStorageKey='bookshelf.library.sort'
 const loadBookSort=():BookSort=>{try{return parseBookSort(localStorage.getItem(sortStorageKey))}catch{return 'recent'}}
 
 export default function App() {
+  const [statistics, setStatistics] = useState(false)
   const [settings,setSettings]=useState(false)
   const appearance = useLibraryTheme()
   const [updates, setUpdates] = useState<UpdateStatus>()
@@ -159,6 +161,7 @@ export default function App() {
   const refresh=async(book:Book)=>{setMetadataBusy(true);try{await extract(book,true)}finally{setMetadataBusy(false)}}
   const chooseCover=async(book:Book)=>{if(!api)return;setMetadataBusy(true);try{const result=await api.chooseCover(book.id);if(result)replaceBook(result)}catch(err){setError(err instanceof Error?err.message:'No se pudo cambiar la portada.')}finally{setMetadataBusy(false)}}
   const selectCollection=(id:string)=>{
+    setStatistics(false)
     cancelRemove();setCollectionId(id);setFilter('Todos');setGenre('');setQuery('')
   }
   const saveCollection=async(draft:CollectionDraft)=>{
@@ -191,6 +194,7 @@ export default function App() {
   }
   const startReading = (book: Book) => {
     setSelectedId(undefined)
+    setStatistics(false)
     setReadingId(book.id)
     setError('')
   }
@@ -204,8 +208,13 @@ export default function App() {
           const Icon = [Library, BookOpen, Clock3, Check, Heart][index]
           const label = ['Todos los libros', 'En lectura', 'Por leer', 'Leídos', 'Favoritos'][index]
           const count = [counts.all, counts.reading, books.filter(b=>b.status==='Pendiente').length, counts.done, books.filter(b=>b.favorite).length][index]
-          return <button key={item} title={label} className={'nav-item ' + (!activeCollection && filter === item ? 'active' : '')} disabled={removeBusy} onClick={() => {cancelRemove();setCollectionId(undefined);setFilter(item);setGenre('');setQuery('')}}><Icon size={17}/> {label}<span>{count}</span></button>
+          return <button key={item} title={label} className={'nav-item ' + (!statistics && !activeCollection && filter === item ? 'active' : '')} disabled={removeBusy} onClick={() => {cancelRemove();setStatistics(false);setCollectionId(undefined);setFilter(item);setGenre('');setQuery('')}}><Icon size={17}/> {label}<span>{count}</span></button>
         })}
+        <button title="Estadísticas" className={'nav-item' + (statistics ? ' active' : '')}
+          aria-current={statistics ? 'page' : undefined} disabled={loading || importing || removeBusy}
+          onClick={() => { cancelRemove(); setStatistics(true); setCollectionId(undefined); window.scrollTo(0, 0) }}>
+          <ChartColumn size={17}/> Estadísticas
+        </button>
       </nav>
       <div className="side-divider"/>
       <div className="collection-side-head"><span className="side-label">COLECCIONES</span><button className="sidebar-add" aria-label="Nueva colección" title="Nueva colección" disabled={!api||loading||importing||removing||removeBusy} onClick={()=>setCollectionEditor({initialIds:[]})}><FolderPlus size={18}/></button></div>
@@ -220,6 +229,7 @@ export default function App() {
       <div className="sidebar-bottom"><div className="storage-icon"><BookOpen size={17}/></div><div><strong>Tu biblioteca</strong><small>Almacenamiento local</small></div><span className="online-dot"/></div>
     </aside>
     <main className="main">
+      {statistics ? <Statistics books={books} api={api} editBook={setSelectedId}/> : <>
       <header className="topbar"><div className="breadcrumb">Mi biblioteca <span>/</span> <b>{activeCollection?.name??filter}</b></div><div className="top-actions"><div className="search"><Search size={16}/><input ref={searchRef} value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar libros, autores..."/><kbd>Ctrl K</kbd></div></div></header>
       <section className="content">
         <div className="welcome"><div><h1>{activeCollection?.name??'Tu biblioteca'}<span>.</span></h1><p>{activeCollection?'Los libros añadidos aquí se guardan en esta colección.':'Organiza tus libros y continúa donde lo dejaste.'}</p></div><button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Plus size={17}/> {importing ? 'Importando…' : 'Añadir libros'}</button></div>
@@ -244,10 +254,11 @@ export default function App() {
           <button className="more-btn" title="Detalles" aria-label="Detalles" disabled={importing} onClick={() => setSelectedId(book.id)}><MoreHorizontal size={17}/></button></>}
         </article>)}</div> : <div className="empty"><BookMarked size={38}/><h3>{activeCollection&&!activeCollection.bookIds.length?'Esta colección está vacía':books.length ? 'No hay libros que coincidan' : 'Tu biblioteca está vacía'}</h3><p>{activeCollection&&!activeCollection.bookIds.length?'Añade los libros que quieras agrupar.':books.length ? 'Prueba otra búsqueda o cambia el filtro.' : 'Importa tus archivos EPUB, PDF o CBR para empezar a leer.'}</p>{activeCollection&&!activeCollection.bookIds.length&&<button className="primary-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}><Plus size={16}/> Añadir a la colección</button>}{!books.length&&!activeCollection && <button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Upload size={16}/> Importar libros</button>}</div>}
       </section>
+      </>}
     </main>
     {settings&&api&&<SettingsDialog api={api} updates={updates} appearance={appearance} close={()=>setSettings(false)}/>}
     {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
-    {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={patch=>update(selected.id,patch)} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
+    {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={async patch=>{if(api)replaceBook(await api.updateBook(selected.id,patch))}} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
     {collectionEditor&&<CollectionDialog key={collectionEditor.id??'new'} collection={collections.find(c=>c.id===collectionEditor.id)} books={books} initialIds={collectionEditor.initialIds} close={()=>setCollectionEditor(undefined)} save={saveCollection} remove={deleteCollection}/>}
     {reading && <Reader key={reading.id} book={reading} onClose={()=>setReadingId(undefined)} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{void update(reading.id,patch)}}/>}
     {reading && error && <div className="reader-save-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Cerrar aviso"><X size={15}/></button></div>}
