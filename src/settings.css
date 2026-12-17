@@ -1,0 +1,93 @@
+.settings-dialog {
+  width: min(600px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  padding: 0;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: 0 25px 80px var(--shadow);
+  overscroll-behavior: contain;
+}
+.settings-dialog::backdrop { background: var(--scrim) }
+.settings-body { padding: 24px 28px 18px }
+.settings-body header, .settings-body footer, .settings-body h2, .settings-tabs, .settings-tabs button, .theme-caption {
+  display: flex;
+  align-items: center;
+}
+.settings-body header, .settings-body footer { justify-content: space-between }
+.settings-body h2 { gap: 10px; margin: 0; font-size: 20px; letter-spacing: -.4px }
+.settings-close, .settings-tabs button { background: none; border: 0; color: var(--control-text) }
+.settings-close { padding: 6px; border-radius: 7px; display: grid; margin-right: -6px }
+.settings-close:hover { background: var(--hover); color: var(--title) }
+.settings-tabs { gap: 24px; margin-top: 14px; border-bottom: 1px solid var(--line) }
+.settings-tabs button {
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.settings-tabs button:hover, .settings-tabs button[aria-selected="true"] { color: var(--accent) }
+.settings-tabs button[aria-selected="true"] { border-color: currentColor }
+.settings-body section { padding: 23px 0 }
+.settings-body h3, .settings-body legend { font-size: 14px; font-weight: 600; padding: 0; margin: 0 }
+.settings-body h3:not(:first-child) { margin-top: 22px }
+.settings-body p { font-size: 13px; line-height: 1.55; margin: 8px 0 12px; overflow-wrap: anywhere }
+.settings-body p:not(.dialog-error) { color: var(--control-text) }
+.settings-body p:last-child { margin: 14px 0 0 }
+.settings-body .tool-btn, .settings-body .primary-btn { font-size: 12px; padding: 10px 14px }
+.settings-body .tool-btn:hover { background: var(--hover) }
+.settings-body footer { padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--control-text) }
+.settings-body fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+.theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px }
+.theme-card {
+  cursor: pointer;
+  background: var(--field);
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  padding: 5px;
+}
+.theme-card:hover { border-color: var(--focus-line, #8695a9) }
+.theme-card:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.theme-card:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px }
+.theme-caption { padding: 10px 6px 6px; gap: 8px; font-size: 12px; font-weight: 600 }
+.theme-caption input { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer }
+[data-library-theme="default"] .theme-caption input { color-scheme: dark }
+.theme-caption input:focus-visible { outline: none }
+
+/* Miniature library using the actual surface and control colors. */
+.library-preview {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  height: 86px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--canvas);
+  border: 1px solid var(--tile-border);
+}
+.preview-sidebar { background: var(--sidebar); padding: 10px 6px; border-right: 1px solid var(--divider) }
+.preview-sidebar::before, .preview-sidebar::after, .preview-books::before, .preview-books::after {
+  content: "";
+  display: block;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.preview-sidebar::before { width: 8px; height: 8px; margin-bottom: 9px }
+.preview-sidebar::after { height: 4px; background: var(--active); box-shadow: 0 9px var(--line), 0 18px var(--line) }
+.preview-books { padding: 13px 10px 12px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 9px 1fr; gap: 10px 6px }
+.preview-books::before { grid-column: span 2; align-self: center; width: 85%; height: 4px; background: var(--text) }
+.preview-books::after { grid-area: 1 / 3; align-self: center; height: 8px }
+.preview-books i { background: var(--active); border-radius: 1px 3px 3px 1px; box-shadow: inset 3px 0 #0001 }
+.preview-books i:nth-child(2) { background: var(--accent-border) }
+.preview-books i:last-child { background: var(--accent-surface) }
+
+@media (max-width: 560px) {
+  .settings-body { padding: 18px }
+  .settings-tabs { gap: 15px }
+  .settings-tabs button { font-size: 12px }
+  .theme-cards { grid-template-columns: 1fr; gap: 8px }
+  .theme-card { display: flex; align-items: center; gap: 8px }
+  .library-preview { width: 105px; height: 60px }
+}
