@@ -1,0 +1,54 @@
+name: Publish Windows 1.1.2
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-windows-1.1.2.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4ad525919bc2a1bd1d951eaf523e638f0ff24fd0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - run: npm run package -- --win --publish never
+      - name: Check Windows upgrade
+        shell: pwsh
+        run: ./tests/windows-update.ps1
+      - name: Prepare release assets
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem release -Filter *.exe -File)
+          if ($files.Count -ne 1) { throw 'Expected one installer' }
+          New-Item -ItemType Directory -Path publish | Out-Null
+          Copy-Item $files[0].FullName publish/BookShelf.Setup.1.1.2.exe
+          $hash = (Get-FileHash publish/BookShelf.Setup.1.1.2.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  BookShelf.Setup.1.1.2.exe" | Set-Content publish/SHA256.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: publish/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: publish
+      - run: gh release create v1.1.2 publish/BookShelf.Setup.1.1.2.exe publish/SHA256.txt --repo "$GITHUB_REPOSITORY" --target 4ad525919bc2a1bd1d951eaf523e638f0ff24fd0 --title "BookShelf 1.1.2" --notes "Nuevos temas Negro y rojo, Blanco y rojo y Navideño." 
+        env:
+          GH_TOKEN: ${{ github.token }}
