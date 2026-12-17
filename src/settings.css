@@ -115,20 +115,39 @@
 .update-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; color: var(--accent-text); background: var(--accent-surface); border-radius: 10px }
 .update-summary > div:last-child { flex: 1; min-width: 0 }
 .update-summary p:last-child { margin: 4px 0 0; font-size: 12px }
-.update-progress, .update-actions, .update-toggle, .update-access h3, .update-link { display: flex; align-items: center; gap: 9px }
+.update-progress, .update-actions, .update-toggle { display: flex; align-items: center; gap: 9px }
 .update-progress { font-size: 12px; margin-top: 6px; font-variant-numeric: tabular-nums }
 .update-progress progress { flex: 1; height: 9px; accent-color: var(--accent) }
-.update-toggle { font-size: 13px; font-weight: 600; cursor: pointer; align-items: flex-start }
-.update-toggle input { margin: 1px 0; width: 16px; height: 16px; accent-color: var(--accent) }
+.update-toggle { justify-content: space-between; font-size: 13px; font-weight: 600; cursor: pointer }
+.update-toggle input {
+  appearance: none;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 3px;
+  margin: 0;
+  border-radius: 12px;
+  background: var(--muted, #8391a4);
+  cursor: pointer;
+}
+.update-toggle input::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--panel);
+}
+.update-toggle input:checked { background: var(--accent) }
+.update-toggle input:checked::before { transform: translateX(16px); background: var(--accent-ink) }
+.update-toggle input:disabled { opacity: .6; cursor: wait }
+@media (forced-colors: active) {
+  .update-toggle input { appearance: auto }
+  .update-toggle input::before { display: none }
+}
 .update-toggle small { display: block; font-size: 12px; font-weight: 400; color: var(--control-text); margin-top: 4px }
 .update-actions { flex-wrap: wrap }
-.update-access { border-top: 1px solid var(--line); padding-top: 16px }
-.update-access h3 { margin-right: auto; font-size: 13px }
-.update-link { padding: 0; margin-bottom: 12px; color: var(--accent); background: transparent; border: 0; font-size: 12px; text-decoration: underline; text-underline-offset: 3px }
-.update-access input { flex: 1; min-width: 130px; font-size: 13px; padding: 10px; color: var(--text); border-radius: 6px; border: 1px solid var(--control-line); background: var(--field) }
 .settings-tabs { flex-wrap: wrap }
-[data-library-theme="default"] .update-toggle input { color-scheme: dark }
-.update-access input::placeholder { color: var(--control-text) }
 @media (max-height: 680px) {
   .settings-body { padding-block: 16px 14px }
   .settings-body section { padding-block: 15px }
