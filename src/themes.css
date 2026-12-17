@@ -35,7 +35,7 @@
 }
 
 /* Preserve the individual shades in the original theme via the fallbacks in styles.css. */
-[data-library-theme="dark"], [data-library-theme="light"] {
+[data-library-theme="dark"], [data-library-theme="black-red"], [data-library-theme="christmas"], [data-library-theme="light"], [data-library-theme="white-red"] {
   --heading: var(--title);
   --field-text: var(--text);
   --soft-line: var(--line);
@@ -44,7 +44,7 @@
   --raised: var(--action);
 }
 
-[data-library-theme="dark"] {
+[data-library-theme="dark"], [data-library-theme="black-red"], [data-library-theme="christmas"] {
   color-scheme: dark;
   --accent: #f5f5f5;
   --accent-hover: #dedee2;
@@ -84,7 +84,7 @@
   --green-fill: #1b322a;
 }
 
-[data-library-theme="light"] {
+[data-library-theme="light"], [data-library-theme="white-red"] {
   color-scheme: light;
   --accent: #234a80;
   --accent-hover: #183863;
@@ -134,6 +134,71 @@
   --danger-hover: #fbdce1;
 }
 
-.app-shell:is([data-library-theme="dark"], [data-library-theme="light"]) .search input::placeholder {
+.app-shell:is([data-library-theme="dark"], [data-library-theme="black-red"], [data-library-theme="christmas"], [data-library-theme="light"], [data-library-theme="white-red"]) .search input::placeholder {
   color: var(--muted);
+}
+
+/* Additional library palettes; reader appearance remains independent. */
+[data-library-theme="black-red"] {
+  --accent: #dc2626;
+  --accent-hover: #b91c1c;
+  --accent-text: #fca5a5;
+  --accent-muted: #fecaca;
+  --accent-surface: #391b20;
+  --accent-border: #a83a43;
+  --accent-ink: #fff;
+  --active: #442127;
+  --focus-line: #f87171;
+  --selection-ring: #dc262640;
+}
+
+[data-library-theme="white-red"] {
+  --accent: #c51d32;
+  --accent-hover: #a41629;
+  --accent-text: #a41629;
+  --accent-muted: #9d3040;
+  --accent-surface: #fde8eb;
+  --accent-border: #d88b96;
+  --canvas: #f8f6f6;
+  --field: #faf7f7;
+  --text: #292326;
+  --title: #211b1e;
+  --active: #f8dce1;
+  --hover: #f9e9eb;
+  --focus-line: #b42339;
+  --selection-ring: #c51d3226;
+}
+
+[data-library-theme="christmas"] {
+  --accent: #b52b38;
+  --accent-hover: #98222e;
+  --accent-text: #f5d28b;
+  --accent-muted: #e7c98e;
+  --accent-surface: #42382a;
+  --accent-border: #b99b60;
+  --accent-ink: #fff;
+  --canvas: #10271e;
+  --sidebar: #19392b;
+  --topbar: #173126;
+  --surface: #203d30;
+  --panel: #254a38;
+  --field: #173126;
+  --text: #fff3d8;
+  --title: #fff8e9;
+  --secondary: #e4d8b8;
+  --control-text: #e4d8b8;
+  --muted: #c4c6a9;
+  --line: #476451;
+  --control-line: #54725e;
+  --tile-border: #3d5c49;
+  --divider: #385542;
+  --tool-border: #476451;
+  --button-line: #54725e;
+  --focus-line: #e1bd73;
+  --hover: #315540;
+  --active: #4d3532;
+  --action: #294b39;
+  --track: #476451;
+  --overlay-button: #19392bed;
+  --selection-ring: #d9b66d40;
 }
