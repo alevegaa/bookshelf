@@ -1,7 +1,18 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { LibraryApi } from './types'
+import type { LibraryApi, UpdateStatus } from './types'
 
 const api: LibraryApi = {
+  getUpdateStatus: () => ipcRenderer.invoke('updates:status'),
+  onUpdateStatus: listener => {
+    const receive = (_event: Electron.IpcRendererEvent, state: UpdateStatus) => listener(state)
+    ipcRenderer.on('updates:changed', receive)
+    return () => { ipcRenderer.removeListener('updates:changed', receive) }
+  },
+  checkForUpdates: () => ipcRenderer.invoke('updates:check'),
+  setAutomaticUpdates: enabled => ipcRenderer.invoke('updates:automatic', enabled),
+  installUpdate: () => ipcRenderer.invoke('updates:install'),
+  openUpdateAccess: () => ipcRenderer.invoke('updates:access-page'),
+  setUpdateAccess: token => ipcRenderer.invoke('updates:access', token),
   getVersion: () => ipcRenderer.invoke('app:version'),
   restoreBackup: () => ipcRenderer.invoke('library:restore'),
   exportBackup: () => ipcRenderer.invoke('library:backup'),

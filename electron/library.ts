@@ -120,6 +120,9 @@ export class Library {
     if (!book) throw new Error('El libro no está en la biblioteca')
     return book
   }
+  async waitForWrites() {
+    await this.pending
+  }
   private queue<T>(task: () => Promise<T>): Promise<T> {
     const next = this.pending.then(task)
     this.pending = next.catch(() => {})

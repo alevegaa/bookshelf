@@ -1,0 +1,139 @@
+/* Keep the original blue-grey library and the reader controls independent.
+   The same palettes are also used by the small previews in Settings. */
+:root, [data-library-theme="default"], .reader-shell {
+  color-scheme: normal;
+  --accent: #fff;
+  --accent-hover: #e3e7ed;
+  --accent-text: #f2f5f8;
+  --accent-muted: #cbd2db;
+  --accent-surface: #303a48;
+  --accent-border: #536071;
+  --accent-ink: #151b23;
+  --canvas: #10141c;
+  --sidebar: #141a24;
+  --topbar: #121821;
+  --surface: #171f2a;
+  --panel: #19222e;
+  --field: #111923;
+  --text: #e8edf5;
+  --title: #f5f7fb;
+  --control-text: #aab4c2;
+  --line: #344050;
+  --control-line: #354151;
+  --tile-border: #283342;
+  --divider: #252d3a;
+  --tool-border: #2b3543;
+  --button-line: #3b4859;
+  --hover: #283443;
+  --active: #303b4b;
+  --action: #202936;
+  --track: #2c3542;
+  --selected-fill: #e8edf5;
+  --overlay-button: #141a24eb;
+  --scrim: #080b10cc;
+  --shadow: #0008;
+}
+
+/* Preserve the individual shades in the original theme via the fallbacks in styles.css. */
+[data-library-theme="dark"], [data-library-theme="light"] {
+  --heading: var(--title);
+  --field-text: var(--text);
+  --soft-line: var(--line);
+  --emphasis: var(--active);
+  --subtle-fill: var(--hover);
+  --raised: var(--action);
+}
+
+[data-library-theme="dark"] {
+  color-scheme: dark;
+  --accent: #f5f5f5;
+  --accent-hover: #dedee2;
+  --accent-text: #fafafa;
+  --accent-muted: #d3d3d6;
+  --accent-surface: #2d2d30;
+  --accent-border: #56565b;
+  --accent-ink: #111113;
+  --canvas: #09090b;
+  --sidebar: #101012;
+  --topbar: #0e0e10;
+  --surface: #171719;
+  --panel: #19191c;
+  --field: #101012;
+  --text: #ededee;
+  --title: #fafafa;
+  --secondary: #c6c6ca;
+  --control-text: #c6c6ca;
+  --muted: #a0a0a8;
+  --line: #36363b;
+  --control-line: #404045;
+  --tile-border: #2c2c31;
+  --divider: #27272b;
+  --tool-border: #353539;
+  --button-line: #414146;
+  --focus-line: #85858e;
+  --hover: #29292e;
+  --active: #343439;
+  --action: #202024;
+  --track: #36363b;
+  --selected-fill: var(--accent);
+  --selected-ink: var(--accent-ink);
+  --overlay-button: #101012ed;
+  --scrim: #000a;
+  --star-outline: #929299;
+  --blue-fill: #1c2b3b;
+  --green-fill: #1b322a;
+}
+
+[data-library-theme="light"] {
+  color-scheme: light;
+  --accent: #234a80;
+  --accent-hover: #183863;
+  --accent-text: #173a6a;
+  --accent-muted: #475f80;
+  --accent-surface: #e5eefb;
+  --accent-border: #92afd4;
+  --accent-ink: #fff;
+  --canvas: #f4f6fa;
+  --sidebar: #fff;
+  --topbar: #fff;
+  --surface: #fff;
+  --panel: #fff;
+  --field: #f7f9fc;
+  --text: #202c40;
+  --title: #142037;
+  --secondary: #41526b;
+  --control-text: #40516b;
+  --muted: #56657a;
+  --line: #d3dce8;
+  --control-line: #bac7d8;
+  --tile-border: #dde4ee;
+  --divider: #dce3ed;
+  --tool-border: #c9d3e1;
+  --button-line: #c2d0e3;
+  --focus-line: #7185a3;
+  --hover: #eaf0f8;
+  --active: #dbe8f9;
+  --action: #f4f7fc;
+  --track: #d7e0ed;
+  --selected-fill: var(--accent);
+  --selected-ink: var(--accent-ink);
+  --selection-ring: #234a8026;
+  --overlay-button: #fffffff2;
+  --scrim: #14203755;
+  --shadow: #152b4c30;
+  --cover-shadow: #14203728;
+  --favorite: #af2443;
+  --star-outline: #76869a;
+  --blue-fill: #e4efff;
+  --blue-text: #204d82;
+  --green-fill: #dff3ea;
+  --green-text: #166347;
+  --danger-text: #96263b;
+  --danger-bg: #fff1f2;
+  --danger-border: #e4a5b1;
+  --danger-hover: #fbdce1;
+}
+
+.app-shell:is([data-library-theme="dark"], [data-library-theme="light"]) .search input::placeholder {
+  color: var(--muted);
+}

@@ -1,4 +1,9 @@
 !macro customInstall
+  # An in-app upgrade must never offer to move the user's library.
+  ${if} ${isUpdated}
+    Goto bookshelf_done
+  ${endif}
+  IfSilent bookshelf_done
   SetShellVarContext current
   IfFileExists "$APPDATA\BookShelf\library\catalog.json" bookshelf_existing bookshelf_done
   bookshelf_existing:

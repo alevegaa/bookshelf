@@ -19,8 +19,13 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
       - run: npm run package -- --win --publish never
+      - name: Check silent Windows upgrade and library preservation
+        shell: pwsh
+        run: ./tests/windows-update.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: bookshelf-windows-test-installer
-          path: release/*.exe
+          path: |
+            release/*.exe
+            release/SHA256.txt
           if-no-files-found: error
