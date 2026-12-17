@@ -1,0 +1,198 @@
+.reading-stats {
+  --series: #a997ff;
+  --series-ink: #171331;
+  --quiet: var(--muted, #a2aec0);
+  --warm: #ffaf73;
+  --cool: #75d6b7;
+  --gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+[data-library-theme="light"] .reading-stats {
+  --series: #6452c7;
+  --series-ink: white;
+  --warm: #bf521a;
+  --cool: #177d68;
+}
+:is([data-library-theme="black-red"], [data-library-theme="white-red"], [data-library-theme="christmas"]) .reading-stats {
+  --series: var(--accent-text);
+  --series-ink: var(--canvas);
+  --warm: var(--accent-muted);
+  --cool: var(--accent-text);
+}
+.reading-stats .content {padding-top: 32px}
+.stats-heading, .chart-head, .goal-head, .reading-help header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.stats-heading {margin-bottom: 24px}
+.stats-heading h1 {margin: 0}
+.help-trigger, .edit-goal, .remove-goal {
+  display: inline-flex; align-items: center; gap: 7px; color: var(--control-text);
+  background: none; border: 0; font-size: 12px; padding: 6px; border-radius: 6px;
+}
+.edit-goal {margin: -5px}
+.help-trigger:hover, .edit-goal:hover, .remove-goal:hover {background: var(--hover); color: var(--title)}
+.year-picker {
+  position: relative; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600;
+  color: var(--title); background: var(--surface); border: 1px solid var(--control-line);
+  padding: 9px 13px; border-radius: 8px;
+}
+.year-picker select {position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer}
+.year-picker:focus-within {outline: 2px solid var(--series); outline-offset: 3px}
+.year-picker:hover {border-color: var(--series)}
+.reading-panel {
+  background: var(--surface); color: var(--text); border: 1px solid var(--tile-border);
+  border-radius: 12px; padding: 20px; min-width: 0;
+}
+.reading-panel h2, .reading-help h2 {
+  display: flex; align-items: center; gap: 8px; margin: 0;
+  color: var(--title); font-size: 15px; letter-spacing: -.3px; font-weight: 650;
+}
+.reading-panel p, .stats-footnote {color: var(--quiet); font-size: 12px; line-height: 1.5; margin: 0}
+.reading-totals, .stats-center, .rankings, .stats-side {display: grid; gap: var(--gap)}
+.reading-totals {grid-template-columns: repeat(4, minmax(0, 1fr))}
+.reading-totals h2, .streak-block h2 {font-size: 13px; font-weight: 500; color: var(--control-text); letter-spacing: 0}
+.reading-totals h2 svg, .reading-rank h2 svg, .annual-goal h2 svg {color: var(--series); flex: none}
+.reading-totals > :nth-child(2) svg, .reading-rank:last-child h2 svg {color: var(--cool)}
+.reading-totals > :nth-child(3) svg {color: var(--warm)}
+.reading-totals > :nth-child(4) svg {color: var(--accent-text)}
+.reading-totals strong, .streak-block strong {
+  display: block; font-size: clamp(24px, 2.2vw, 32px); line-height: 1.2;
+  letter-spacing: -.8px; color: var(--title); margin: 11px 0 5px;
+}
+.reading-totals p {font-size: 11px}
+.stats-center {
+  margin: var(--gap) 0; grid-template-columns: minmax(0, 1.95fr) minmax(290px, 1fr);
+}
+.stats-side {grid-template-rows: 1fr auto; min-width: 0}
+.month-chart {display: flex; flex-direction: column; min-height: 278px}
+.chart-switch {display: flex; border-radius: 7px; background: var(--field); padding: 3px}
+.chart-switch button {
+  background: none; border: 0; border-radius: 5px; font-size: 11px;
+  font-weight: 600; padding: 6px 11px; color: var(--quiet);
+}
+.chart-switch button:is(:hover, [aria-pressed=true]) {background: var(--active); color: var(--title)}
+.month-bars {
+  position: relative; margin: 23px -4px 13px; flex: 1; min-height: 141px; display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.month-bars::before {
+  content: ''; position: absolute; inset: 16px 0 24px; pointer-events: none;
+  background: linear-gradient(var(--tile-border) 1px, transparent 1px) 0 0/100% 33.333%;
+}
+.month-bars button {
+  background: none; padding: 0; font-size: 11px; color: var(--quiet); border: 0; border-radius: 5px;
+  display: flex; align-items: center; flex-direction: column; gap: 8px; line-height: 16px;
+}
+.month-bars button:is(:hover:not(:disabled),[aria-pressed=true]) {color: var(--title); font-weight: 700}
+.bar-space {position: relative; width: min(57%, 38px); flex: 1; margin-top: 16px}
+.month-fill {
+  position: absolute; inset: auto 0 0; min-height: 4px; background: var(--series);
+  opacity: .63; border-radius: 5px 5px 2px 2px; transition: height .25s ease, opacity .2s;
+}
+.month-fill.zero {background: var(--control-line)}
+.month-fill b {
+  position: absolute; left: 50%; transform: translateX(-50%); top: -19px;
+  white-space: nowrap; color: var(--title); font-size: 10px; font-weight: 600;
+}
+.month-bars button:is(:hover:not(:disabled),[aria-pressed=true]) .month-fill {
+  opacity: 1; background: var(--series);
+}
+.month-info {border-top: 1px solid var(--divider); padding-top: 12px}
+.chart-empty {
+  position: absolute; inset: 0 0 22px; display: grid; place-items: center; pointer-events: none;
+  color: var(--control-text); font-size: 12px; text-align: center;
+}
+.annual-goal {display: flex; flex-direction: column; justify-content: space-between; gap: 14px}
+.goal-content {display: flex; align-items: center; gap: 17px; margin: auto 0}
+.goal-content strong {display: block; font-size: 16px; margin-bottom: 4px; letter-spacing: -.3px}
+.goal-ring {
+  position: relative; display: grid; place-items: center; width: 76px; height: 76px;
+  flex: none; color: var(--series); font-weight: 700; font-size: 17px;
+}
+.goal-ring svg:not(.lucide) {position: absolute; inset: 0; transform: rotate(-90deg)}
+.goal-ring circle {stroke: var(--track); stroke-width: 7; fill: none}
+.goal-ring circle + circle {stroke: var(--series); stroke-linecap: round}
+.no-goal .tool-btn {font-size: 12px; font-weight: 600; color: var(--accent-text); background: var(--action); margin-top: 10px}
+.no-goal .tool-btn:hover {background: var(--hover)}
+.annual-goal label {font-size: 12px; color: var(--quiet)}
+.goal-form-row {display: flex; gap: 9px; align-items: center; margin: 8px 0}
+.goal-form-row input {
+  flex: 1; min-width: 58px; font-size: 14px; border: 1px solid var(--control-line); border-radius: 6px;
+  padding: 7px; color: var(--text); background: var(--field);
+}
+.remove-goal {padding: 0; font-size: 11px; text-decoration: underline}
+.streak-block {display: flex; align-items: center; gap: 12px}
+.streak-block > span {
+  display: grid; place-items: center; color: var(--warm); padding: 10px;
+  background: color-mix(in srgb, currentColor 12%, transparent); border-radius: 50%;
+}
+.streak-block strong {font-size: 22px; margin: 4px 0 0}
+.streak-block p {margin-left: auto; font-size: 11px; text-align: right}
+.streak-block p b {display: block; font-size: 13px; margin-top: 4px; color: var(--control-text)}
+.rankings {grid-template-columns: repeat(2, minmax(0,1fr)); margin-top: var(--gap)}
+.reading-rank ol {list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 16px}
+.reading-rank li {display: grid; align-items: center; gap: 12px; grid-template-columns: 14px minmax(0, 1fr) auto}
+.reading-rank li span {font-size: 12px; color: var(--quiet)}
+.reading-rank li strong {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; font-size: 13px;
+}
+.rank-track {height: 4px; margin-top: 6px; background: var(--track); border-radius: 4px}
+.rank-track div {height: 100%; background: var(--series); border-radius: inherit}
+.reading-rank:last-child .rank-track div {background: var(--cool)}
+.reading-rank > p, .stats-footnote {margin-top: 18px}
+.stats-footnote {display: flex; align-items: center; gap: 8px; font-size: 11px}
+.undated {margin-top: var(--gap); font-size: 13px; padding: 15px 20px}
+.undated summary {cursor: pointer}
+.undated p {margin: 11px 0}
+.undated button {
+  font-size: 12px; display: flex; align-items: center; gap: 7px; text-align: left; padding: 6px 2px;
+  color: var(--accent-text); border: 0; background: none; overflow-wrap: anywhere;
+}
+.undated button:hover {text-decoration: underline}
+.undated svg {flex: none}
+.reading-help {
+  width: min(500px, 90vw); border-radius: 14px; border: 1px solid var(--line); padding: 25px;
+  background: var(--panel); color: var(--text);
+}
+.reading-help::backdrop, .recap-dialog::backdrop {background: var(--scrim); backdrop-filter: blur(7px)}
+.reading-help h2 {font-size: 18px}
+.reading-help dl {margin-bottom: 0}
+.reading-help dt {font-size: 14px; font-weight: 600; margin-top: 16px}
+.reading-help dd {margin: 5px 0 0; color: var(--control-text); font-size: 13px; line-height: 1.55}
+@media (max-width: 1220px) {
+  .reading-stats {--gap: 12px}
+  .reading-stats .content {padding-inline: 3.5%}
+  .reading-panel {padding: 16px}
+  .chart-switch button {padding-inline: 7px}
+}
+@media (max-width: 1070px) {
+  .reading-totals {grid-template-columns: 1fr 1fr}
+  .stats-center {grid-template-columns: minmax(0, 1fr)}
+  .stats-side {grid-template-columns: 1fr 1fr; grid-template-rows: auto}
+  .streak-block {flex-wrap: wrap}
+  .month-chart {min-height: 245px}
+}
+@media (max-width: 870px) {
+  .streak-block p {width: 100%; text-align: left; display: flex; align-items: baseline; gap: 10px}
+  .goal-ring {width: 60px; height: 60px; font-size: 14px}
+  .reading-totals strong {margin: 6px 0 3px}
+  .reading-stats .content {padding-top: 20px}
+  .stats-heading {margin-bottom: 16px}
+}
+@media (max-height: 710px) {
+  .sidebar {padding-top: 16px; padding-bottom: 12px; overflow-y: auto}
+  .sidebar .brand {padding-bottom: 15px}
+  .sidebar .side-divider {margin: 12px 8px}
+  .sidebar .collection-nav {min-height: 39px; margin-bottom: 4px}
+  .sidebar .nav-item {padding-block: 9px}
+}
+@media (max-width: 640px) {
+  .stats-side, .rankings, .reading-totals {grid-template-columns: minmax(0,1fr)}
+  .stats-heading, .chart-head {align-items: flex-start; flex-wrap: wrap}
+  .month-bars button {font-size: 9px}
+  .month-fill b {display: none}
+  .reading-stats .topbar {justify-content: flex-end}
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-stats * {animation: none !important; transition: none !important}
+}

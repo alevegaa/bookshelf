@@ -120,7 +120,7 @@ export function SettingsDialog({ api, updates, appearance, close }: SettingsProp
 
       <section role="tabpanel" id="panel-backups" aria-labelledby="tab-backups" hidden={tab !== 'backups'}>
         <h3>Guardar una copia</h3>
-        <p>Exporta libros, portadas, colecciones, progreso y anotaciones a una carpeta de tu elección. La copia no está cifrada.</p>
+        <p>Exporta libros, portadas, colecciones, progreso, anotaciones, estadísticas y objetivos a una carpeta de tu elección. La copia no está cifrada.</p>
         <button className="primary-btn" disabled={busy} onClick={() => void runBackup('export')}>
           <Download size={16}/> {operation === 'export' ? 'Creando copia…' : 'Crear copia de seguridad'}
         </button>

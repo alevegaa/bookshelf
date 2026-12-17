@@ -65,7 +65,7 @@ async function searchEpub(data:ArrayBuffer,query:string,signal:AbortSignal):Prom
     return result
   }finally{if(timer)clearTimeout(timer);try{publication.destroy()}catch{/* unreadable archive */}}
 }
-export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annotations,onSelection,onEscape,progress,progressVisible,onActivity,onPageInfo}:Props){
+export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annotations,onSelection,onEscape,progress,progressVisible,onActivity,onPageInfo,onPages}:Props){
   const host=useRef<HTMLDivElement>(null)
   const surface=useRef<HTMLDivElement>(null)
   const activity=useRef(onActivity);activity.current=onActivity
@@ -127,7 +127,11 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
     let rendition:Rendition|undefined
     let timer:ReturnType<typeof setTimeout>|undefined
     let totalChapters=1,locationsReady=false
-    const fail=(err:unknown)=>{if(!disposed)setError(err instanceof Error?err.message:'El EPUB está dañado o no es compatible.')}
+    const fail=(err:unknown)=>{
+      if(disposed)return
+      onPages([])
+      setError(err instanceof Error?err.message:'El EPUB está dañado o no es compatible.')
+    }
     const progress=(location:EpubLocation)=>{
       if(disposed||!location?.start?.cfi)return
       latestRef.current=location
@@ -136,6 +140,11 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
       const percent=location.atEnd?100:Math.min(99,Math.max(0,Math.round((Number.isFinite(fraction)?fraction:0)*100)))
       pageInfo.current({current:start.displayed?.page||1,total:start.displayed?.total||1,chapter:true})
       updateIndex(location)
+      // EPUB pages are relative to the spine item and the current layout.
+      const first=start.index+':'+(start.displayed?.page||1)
+      const end=location.end
+      const last=end?.displayed?.page ? end.index+':'+end.displayed.page : first
+      onPages(first===last?[first]:[first,last])
       save.current({location:{kind:'epub',cfi:start.cfi},progress:percent,status:percent===100?'Leído':'En lectura'})
     }
     const turn=async(direction:-1|1)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;try{await(direction===-1?rendition.prev():rendition.next())}catch(err){fail(err)}finally{busy.current=false}}
@@ -183,7 +192,7 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
     }
     void open()
     return()=>{disposed=true;detach();cancelReflow();if(timer)clearTimeout(timer);resize.disconnect();controls.current={...emptyControls};renditionRef.current=null;renderedMarks.current.clear();latestRef.current=undefined;try{publication.destroy()}catch{/* incomplete archive */}element.replaceChildren()}
-  },[data,controls])
+  },[data,controls,onPages])
   useLayoutEffect(()=>{
     const rendition=renditionRef.current
     if(!rendition||!ready)return

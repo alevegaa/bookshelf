@@ -1,0 +1,102 @@
+.recap-banner, .recap-iris {
+  --paper: #452791;
+  --ink: #fff8f1;
+  --pop: #e5ff96;
+}
+.recap-banner {
+  position: relative; isolation: isolate; overflow: hidden; width: 100%; padding: 27px 30px;
+  background: linear-gradient(110deg, #391d82, #6538ca 60%, #45219c);
+  color: var(--ink); border: none; border-radius: 12px;
+  display: flex; align-items: center; justify-content: space-between; text-align: left;
+}
+.recap-banner small, .open-recap, .recap-stage header span, .recap-stage footer div {
+  display: flex; gap: 8px; align-items: center;
+}
+.recap-banner small {font-size: 10px; font-weight: 700; color: var(--pop); letter-spacing: 1.7px}
+.recap-banner strong {display: block; font-size: clamp(24px, 2.45vw, 36px); letter-spacing: -1.3px; margin-top: 5px}
+.recap-banner .page-fan {
+  position: absolute; z-index: -1; width: 45%; left: 36%;
+  top: 50%; transform: translateY(-50%) rotate(-24deg); transition: transform .6s ease;
+}
+.recap-banner:hover .page-fan {transform: translateY(-50%) rotate(-8deg) scale(1.05)}
+.open-recap {
+  background: var(--ink); color: #281357; border-radius: 30px; padding: 11px 16px;
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.recap-banner:hover .open-recap {background: var(--pop)}
+.recap-lime {--paper: #dafe8d; --ink: #173a35; --pop: #5944c9}
+.recap-pink {--paper: #ffaccd; --ink: #351d53; --pop: #9146bd}
+.recap-teal {--paper: #083d40; --ink: #ceffb9; --pop: #65dec4}
+.recap-cover {--paper: #211b54; --ink: #ffeedb; --pop: #ffbd7d}
+.recap-peach {--paper: #ffb585; --ink: #36234e; --pop: #8d2665}
+.recap-dialog {
+  width: min(940px, 92vw); max-width: 100%; border: 0; padding: 0;
+  background: var(--paper); color: var(--ink); border-radius: 22px; box-shadow: 0 25px 85px #0006;
+}
+.recap-stage {
+  display: flex; flex-direction: column; padding: 23px 32px 28px;
+  height: min(660px, 87vh); min-height: 430px; overflow: hidden; isolation: isolate;
+}
+.recap-steps {display: flex; gap: 6px; margin-bottom: 12px}
+.recap-dialog button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  background: transparent; color: inherit; border: 1px solid currentColor;
+  border-radius: 25px; width: 42px; height: 42px; padding: 0; font-size: 14px; font-weight: 650;
+}
+.recap-dialog button:focus-visible {outline-color: var(--ink)}
+.recap-steps button {border: none; flex: 1; height: 18px; opacity: .25}
+.recap-steps button::after {content: ''; width: 100%; height: 4px; background: currentColor; border-radius: 3px}
+.recap-steps button.seen, .recap-steps button:hover {opacity: 1}
+.recap-stage header, .recap-stage footer {display: flex; align-items: center; justify-content: space-between}
+.recap-stage header, .recap-stage footer {position: relative; z-index: 1}
+.recap-stage header span {font-weight: 800; font-size: 20px; letter-spacing: -.7px}
+.recap-stage header button {border-color: transparent}
+.recap-stage header button:hover {border-color: currentColor}
+.recap-stage footer button {background: var(--paper)}
+.recap-stage footer {font-size: 13px; letter-spacing: 1px; font-weight: 650}
+.recap-stage .recap-next {background: var(--ink); color: var(--paper); width: auto; padding: 0 20px}
+.recap-scene {
+  position: relative; display: flex; align-items: center; flex: 1; min-height: 0;
+  padding: 0 3%; animation: scene-enter .4s ease-out both;
+}
+.recap-copy {width: 62%; max-height: 98%; overflow: auto; scrollbar-width: thin; padding-block: 10px}
+.recap-copy p {font-size: clamp(15px, 2vw, 21px); font-weight: 600; margin-bottom: 13px}
+.recap-copy strong {
+  display: block; font-size: clamp(46px, min(7vw, 12vh), 86px); font-weight: 850;
+  letter-spacing: -.065em; line-height: 1.04; overflow-wrap: anywhere; padding-right: .07em;
+}
+.recap-copy strong.long-title {font-size: clamp(34px, min(5.5vw, 8vh), 60px)}
+.recap-copy > div {max-width: 90%; font-size: clamp(15px, 1.8vw, 19px); line-height: 1.5; margin-top: 22px; overflow-wrap: anywhere}
+.recap-scene .page-fan {
+  position: absolute; width: 68%; right: -24%; transform: rotate(-24deg);
+  animation: fan-turn 24s linear infinite; pointer-events: none;
+}
+.recap-orbit {
+  position: absolute; width: min(45%, 56vh); aspect-ratio: 1; right: -14%; pointer-events: none;
+  animation: fan-turn 33s linear infinite;
+}
+.recap-orbit i {
+  position: absolute; inset: 3% 15%; border: 3px solid var(--ink); border-radius: 45%;
+  background: var(--pop); transform-origin: 50% 55%;
+}
+.recap-lime .recap-orbit i {border-radius: 10%; background: var(--paper); border-color: var(--pop)}
+.recap-pink .recap-orbit i {border-radius: 60% 10%; background: var(--paper)}
+.recap-teal .recap-orbit i {border-radius: 50% 50% 10%; background: var(--paper); border-color: var(--pop)}
+.recap-scene .recap-cover {width: 30%; margin-left: auto; transform: rotate(8deg); filter: drop-shadow(0 20px 14px #10073466)}
+.recap-scene .book-cover {height: auto; aspect-ratio: .71; max-height: 48vh; border-radius: 4px 11px 11px 4px}
+.recap-scene .book-cover img {object-fit: contain; background: var(--paper)}
+@keyframes scene-enter {from {opacity: 0; transform: translateY(14px)} to {opacity: 1; transform: translateY(0)}}
+@keyframes fan-turn {to {rotate: 360deg}}
+@media (max-width: 1070px) {
+  .recap-banner {padding: 20px}
+  .recap-banner .page-fan {left: 39%; width: 39%}
+  .open-recap {padding: 10px 12px; font-size: 11px}
+}
+@media (max-width: 760px) {
+  .recap-banner .page-fan {left: auto; right: -15%; width: 64%}
+  .recap-banner {flex-direction: column; align-items: flex-start; gap: 12px}
+  .recap-stage {padding: 15px}
+  .recap-copy {width: 70%}
+  .recap-scene .page-fan {right: -30%}
+  .recap-copy strong, .recap-copy strong.long-title {font-size: 34px}
+}

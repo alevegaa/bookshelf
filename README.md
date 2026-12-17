@@ -18,6 +18,18 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Estadísticas de lectura en la versión 1.2.0
+
+Abre **Estadísticas** en la barra lateral y elige un año. El gráfico permite alternar entre libros terminados, páginas y tiempo de lectura. Selecciona un mes para ver los tres datos juntos.
+
+- **Fechas de finalización.** Al llegar al final de un libro o marcarlo como «Leído», se registra la fecha local. Volver a consultar el libro conserva esa fecha. Puedes añadirla o corregirla en **Detalles**. Los libros antiguos sin fecha aparecen agrupados en Estadísticas. Cada título tiene una sola fecha de finalización. Cambiar manualmente el estado a «Pendiente» o «En lectura» la elimina.
+- **Páginas y tiempo.** Una página o vista doble debe permanecer visible al menos tres segundos. Cada página cuenta una vez por libro y día. Las relecturas suman tiempo y los saltos no añaden páginas intermedias. En EPUB se cuentan las páginas de cada capítulo según la presentación en pantalla, por lo que cambiar la tipografía o el tamaño de la ventana puede variar la estimación.
+- **Sesiones y rachas.** El reloj se pausa cuando la ventana pierde el foco, se minimiza, se bloquea el equipo o pasan cinco minutos sin actividad. La racha sigue vigente si leíste hoy o ayer y puede cruzar el 31 de diciembre. El récord anual se limita al año elegido. La media diaria usa los días de lectura y al pie aparece también la media por día natural, incluidos los días sin actividad.
+- **Autores y géneros.** Se muestran hasta cinco de cada uno, por número de títulos distintos con actividad o finalizados durante el año. Las páginas desempatan. Puedes completar los datos desconocidos en **Detalles**.
+- **Objetivo y resumen.** Usa **Fijar objetivo** para elegir cuántos libros quieres terminar ese año. El lápiz permite editarlo o quitarlo. **Ver resumen** muestra las lecturas destacadas en tarjetas que puedes recorrer con los botones o las flechas del teclado. Pulsa Esc para salir.
+
+Las sesiones se registran desde que empiezas a usar esta versión. Añadir una fecha antigua cuenta para los totales y objetivos sin inventar tiempo, páginas ni rachas. El historial y los objetivos se guardan en el catálogo local y en las copias de seguridad. Quitar un libro de una colección conserva su actividad. Eliminarlo de la biblioteca también borra sus estadísticas.
+
 ## Versión 1.0.0
 
 - Instalador guiado con icono propio y conservación de datos durante las actualizaciones.

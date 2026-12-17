@@ -6,6 +6,7 @@ import type { Annotation, Book, BookPatch, BookQuote, ReadingJournal, Collection
 import { journalLimits, emptyJournal, isBookRating } from './types'
 import { detectGenre } from './genres'
 import { comicImageMime, extractComic, isRar, MAX_COMIC_BYTES, MAX_COMIC_PAGE_BYTES } from './comic'
+import { emptyHistory, localDay, parseHistory, validDay, validGoal, validPage, type ReadingDay, type ReadingHistory } from './readingStats'
 
 const MAX_EPUB_BYTES = 100 * 1024 * 1024
 const MAX_PDF_BYTES = 1024 * 1024 * 1024
@@ -18,6 +19,7 @@ const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0
 export class Library {
   private books: Book[] = []
   private collections: Collection[] = []
+  private reading = emptyHistory()
   private pending: Promise<unknown> = Promise.resolve()
   private readonly root: string
   constructor(root: string) { this.root = root }
@@ -31,7 +33,7 @@ export class Library {
     try {
       const data: unknown = JSON.parse(await readFile(this.catalog, 'utf8'))
       // Read the original array format as well as the new atomic catalog snapshot.
-      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; books?: unknown; collections?: unknown }
+      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; books?: unknown; collections?: unknown; reading?: unknown }
       if (!state || (!Array.isArray(data) && state.version !== 2) || !Array.isArray(state.books) || state.books.some(b => !b || !validId(b.id) || !formats.includes(b.format)) || !Array.isArray(state.collections)) {
         throw new Error('El catálogo no es válido')
       }
@@ -39,6 +41,10 @@ export class Library {
       if (state.collections.some(c => !c || !validId(c.id) || typeof c.name !== 'string' || !c.name.trim() || !Array.isArray(c.bookIds) || c.bookIds.some((id: unknown) => !validId(id)))) {
         throw new Error('Las colecciones del catálogo no son válidas')
       }
+      if (state.books.some(b => b.finishedOn !== undefined && (!validDay(b.finishedOn) || b.status !== 'Leído'))) {
+        throw new Error('Fecha de finalización no válida.')
+      }
+      this.reading = parseHistory(state.reading, state.books)
       this.books = state.books as Book[]
       this.collections = (state.collections as Collection[]).map(c => ({ ...c, bookIds: [...new Set(c.bookIds)].filter(id => known.has(id)) }))
     } catch (error) {
@@ -55,7 +61,7 @@ export class Library {
         for (const name of ['books', 'covers', 'comics']) {
           await cp(join(this.root, name), join(destination, name), { recursive: true, errorOnExist: true, force: false, filter: async source => !(await import('node:fs/promises').then(fs => fs.lstat(source))).isSymbolicLink() })
         }
-        await writeFile(join(destination, 'catalog.json'), JSON.stringify({version: 2, books: this.books, collections: this.collections}, null, 2), {flag: 'wx', mode: 0o600})
+        await writeFile(join(destination, 'catalog.json'), this.serialize(), {flag: 'wx', mode: 0o600})
         return destination
       } catch (error) {
         await rm(destination, {recursive: true, force: true}).catch(() => {})
@@ -103,12 +109,13 @@ export class Library {
             book.comicPages = await extractComic(candidate.file(book),candidate.comicDirectory(book))
           }
         }
-        await writeFile(candidate.catalog,JSON.stringify({version:2,books:candidate.books,collections:candidate.collections},null,2))
+        await writeFile(candidate.catalog,candidate.serialize())
         await rename(root,previous)
         try { await rename(staging,root) }
         catch(error) { await rename(previous,root); throw error }
         this.books = candidate.books
         this.collections = candidate.collections
+        this.reading = candidate.reading
         return previous
       } finally { await rm(staging,{recursive:true,force:true}).catch(()=>{}) }
     })
@@ -128,10 +135,13 @@ export class Library {
     this.pending = next.catch(() => {})
     return next
   }
-  private async save(next: Book[], collections = this.collections) {
+  private serialize(books = this.books, collections = this.collections, reading = this.reading) {
+    return JSON.stringify({ version: 2, books, collections, reading })
+  }
+  private async save(next: Book[], collections = this.collections, reading = this.reading) {
     const temporary = this.catalog + '.' + randomUUID() + '.tmp'
     try {
-      await writeFile(temporary, JSON.stringify({ version: 2, books: next, collections }, null, 2), { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+      await writeFile(temporary, this.serialize(next, collections, reading), { encoding: 'utf8', flag: 'wx', mode: 0o600 })
       // Preserve the last committed catalog before replacing it.
       const backup = this.catalog + '.previous'
       const backupTemp = backup + '.' + randomUUID() + '.tmp'
@@ -147,6 +157,43 @@ export class Library {
     } finally { await unlink(temporary).catch(() => {}) }
     this.books = next
     this.collections = collections
+    this.reading = reading
+  }
+  async getReadingHistory(): Promise<ReadingHistory> {
+    await this.waitForWrites()
+    return structuredClone(this.reading)
+  }
+  setReadingGoal(year: number, books: number | null): Promise<ReadingHistory> {
+    return this.queue(async () => {
+      if (!validGoal(year, books === null ? 1 : books) || year > new Date().getFullYear()) {
+        throw new Error('Indica un objetivo de 1 a 9999 libros para un año válido.')
+      }
+      const goals = { ...this.reading.goals }
+      if (books === null) delete goals[year]
+      else goals[year] = books
+      await this.save(this.books, this.collections, { ...this.reading, goals })
+      return structuredClone(this.reading)
+    })
+  }
+  validatePages(id: string, pages: string[]) {
+    const book = this.find(id)
+    if (!Array.isArray(pages) || pages.length > 2 || pages.some(key => !validPage(key, book))) {
+      throw new Error('Páginas de lectura no válidas.')
+    }
+  }
+  recordReading(id: string, day: string, entry: ReadingDay): Promise<void> {
+    return this.queue(async () => {
+      this.validatePages(id, entry.pages)
+      if (!validDay(day) || !Number.isSafeInteger(entry.ms) || entry.ms <= 0 || entry.ms > 300000) {
+        throw new Error('Intervalo de lectura no válido.')
+      }
+      const days = this.reading.byBook[id] ?? {}
+      const previous = days[day] ?? { ms: 0, pages: [] }
+      const ms = Math.min(26 * 3600000, previous.ms + entry.ms)
+      const pages = [...new Set([...previous.pages, ...entry.pages])]
+      const byBook = { ...this.reading.byBook, [id]: { ...days, [day]: { ms, pages } } }
+      await this.save(this.books, this.collections, { ...this.reading, byBook })
+    })
   }
   listCollections(): Collection[] {
     return this.collections.map(c => ({ ...c, bookIds: [...c.bookIds] }))
@@ -205,7 +252,11 @@ export class Library {
     return this.queue(async () => {
       const book = this.find(id)
       // Commit the removal first; a failed catalog write must not erase the file.
-      await this.save(this.books.filter(b => b.id !== id), this.collections.map(c => ({ ...c, bookIds: c.bookIds.filter(bookId => bookId !== id) })))
+      const byBook = { ...this.reading.byBook }
+      delete byBook[id]
+      await this.save(this.books.filter(b => b.id !== id),
+        this.collections.map(c => ({ ...c, bookIds: c.bookIds.filter(bookId => bookId !== id) })),
+        { ...this.reading, byBook })
       const warnings: string[] = []
       for (const [file, description] of [[this.file(book), 'la copia local del libro'], [this.coverFile(book), 'la portada'], [this.coverFile(book) + '.tmp', 'la portada temporal']]) {
         try { await unlink(file) } catch (error) {
@@ -369,7 +420,20 @@ export class Library {
       if (typeof patch.progress === 'number' && Number.isFinite(patch.progress)) {
         book.progress = Math.max(0, Math.min(100, Math.round(patch.progress)))
       }
-      if (patch.status && statuses.includes(patch.status)) book.status = patch.status
+      // Reopening a finished book or turning back a page is not a manual reset.
+      if (patch.status && statuses.includes(patch.status) && !(patch.location && original.status === 'Leído')) {
+        book.status = patch.status
+      }
+      if (patch.finishedOn !== undefined && patch.finishedOn !== null) {
+        if (book.status !== 'Leído' || !validDay(patch.finishedOn) || patch.finishedOn > localDay()) {
+          throw new Error('Elige una fecha de finalización válida, hasta hoy.')
+        }
+        book.finishedOn = patch.finishedOn
+      } else if (book.status !== 'Leído' || patch.finishedOn === null) {
+        delete book.finishedOn
+      } else if (original.status !== 'Leído') {
+        book.finishedOn = localDay()
+      }
       // A full journal edit and a quick quote capture are independent operations.
       // Merge quick captures into the latest catalog inside the serialized queue.
       if (patch.journal !== undefined && patch.appendQuote !== undefined) throw new Error('No se puede editar la ficha y añadir una frase a la vez.')

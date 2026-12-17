@@ -39,7 +39,7 @@ function ComicImage({id,page,size,settings,onReady}:{id:string;page:number;size:
   const scale=Math.max(.001,fit*settings.pdfScale/100)
   return <img className="comic-page" src={image.url} alt={'Página '+page} draggable={false} style={{width:Math.max(1,Math.floor(image.width*scale)),height:Math.max(1,Math.floor(image.height*scale))}}/>
 }
-export function ComicReader({book,settings,controls,onPosition,progress,progressVisible,onActivity,onPageInfo}:Props){
+export function ComicReader({book,settings,controls,onPosition,progress,progressVisible,onActivity,onPageInfo,onPages}:Props){
   const total=book.comicPages||0
   const initial=book.location?.kind==='cbr'?book.location.page:1
   const [page,setPage]=useState(Math.max(1,Math.min(initial,total)))
@@ -91,10 +91,12 @@ export function ComicReader({book,settings,controls,onPosition,progress,progress
     if(total)report.current({current:anchor,total})
   },[anchor,total])
   useEffect(()=>{
-    if(!total||!pages.every(p=>loaded.has(p))||lastSaved.current===shown)return
+    if(!total||!pages.every(p=>loaded.has(p))){onPages([]);return}
+    onPages(pages.map(String))
+    if(lastSaved.current===shown)return
     lastSaved.current=shown
     save.current({location:{kind:'cbr',page:anchor},progress:Math.round(last/total*100),status:last===total?'Leído':'En lectura'})
-  },[shown,loaded,total,anchor,last])
+  },[shown,loaded,total,anchor,last,onPages])
   // Keep the ready set bounded to the current spread; keyed pages revoke their
   // image URLs on unmount. If a former page is revisited, wait for its decode.
   useEffect(()=>setLoaded(prev=>new Set([...prev].filter(p=>pages.includes(p)))),[shown])
