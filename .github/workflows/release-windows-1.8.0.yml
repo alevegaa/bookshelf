@@ -1,0 +1,65 @@
+name: Publish Windows 1.8.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-windows-1.8.0.yml']
+
+# Promote the exact Windows installer tested in PR #13 (run 50354731288).
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: 2cbbfc66f0ad2b4cecc92f2769b04b0abc12405a
+      INSTALLER: BookShelf.Setup.1.8.0.exe
+    steps:
+      - name: Verify the tested archive and the installer checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = "02aee967c0b1e508b4141e45bac79544f983c0f1"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17252956644/zip" -o tested.zip
+          echo '3b36e2f3ca531dfd43c5988872194dad32cc89c19d04ed0c87f05b5652160d6b  tested.zip' | sha256sum --check
+          unzip -p tested.zip 'BookShelf Setup 1.8.0.exe' > "$INSTALLER"
+          expected=$(unzip -p tested.zip SHA256.txt | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  $INSTALLER" > SHA256.txt
+          sha256sum --check SHA256.txt
+          cat SHA256.txt
+      - name: Publish stable Windows release
+        shell: bash
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Novedades de BookShelf 1.8.0
+
+          - **Lectura y Estudio.** Cada libro recuerda una posición por modo. Al estudiar, el progreso, la racha y el objetivo anual de lectura se mantienen intactos. Pulsa **Estudiar** en la ficha del libro o cambia de modo desde el lector.
+          - **Tarjetas y repaso espaciado.** En **Marcadores y notas**, pulsa **Tarjeta** junto a un subrayado. Valora cuánto te ha costado recordar la respuesta para que BookShelf programe el siguiente repaso.
+          - **Exámenes y cuaderno.** Crea tus propios tests, revisa los errores y consulta el historial de resultados. Filtra los apuntes por libro y tema.
+          - **Calendario y estadísticas.** Planifica tareas, consulta los repasos pendientes y sigue tu tiempo de estudio, descansos, ciclos y aciertos.
+          - **Temporizador flotante.** Inicia una sesión, pulsa la burbuja y elige **Fijar sobre otras ventanas** para controlar el reloj desde otras aplicaciones.
+
+          El material de estudio se guarda en tu equipo y se incluye en las copias de seguridad. Se conserva el historial de lectura anterior.
+
+          ## Actualización para Windows de 64 bits
+
+          En BookShelf abre **Configuración → Actualizaciones → Buscar actualizaciones**. También puedes descargar **BookShelf.Setup.1.8.0.exe** y elegir conservar tus datos. El instalador sigue sin firma digital, por lo que Windows puede mostrar un aviso de editor desconocido.
+          NOTES
+          gh release create v1.8.0 "$INSTALLER" SHA256.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" --title "BookShelf 1.8.0" --notes-file notes.md --latest
+      - name: Check the public Windows download against the tested installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.8.0"
+          mkdir public
+          for file in "$INSTALLER" SHA256.txt; do
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 4 "$url/$file" -o "public/$file"
+            cmp "$file" "public/$file"
+          done
+          (cd public && sha256sum --check SHA256.txt)
