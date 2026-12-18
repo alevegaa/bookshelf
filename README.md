@@ -18,6 +18,25 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Duplicados y logros en la versión 1.5.0
+
+### Importar sin duplicar
+
+Al añadir un EPUB, PDF o CBR, BookShelf compara el contenido de los archivos del mismo formato y tamaño en tu equipo. Aunque hayas cambiado el nombre, si ya tienes una copia idéntica, conserva la ficha, el progreso, las anotaciones y la reseña. Si importas desde una colección, añade a ella el libro que ya tenías. El aviso **Ver archivos** permite abrir las fichas afectadas.
+
+En **Todos los libros → Revisar posibles duplicados** puedes comparar copias anteriores y ediciones que comparten ISBN o título y autor. Los archivos distintos se conservan para que puedas elegir qué edición quieres guardar. Antes de eliminar una ficha, comprueba sus notas, reseña y progreso. Las fichas no se fusionan automáticamente.
+
+### Tu vitrina
+
+Abre **Logros** en el menú lateral para ver el progreso, filtrar por rareza o consultar los logros desbloqueados, pendientes y ocultos. Hay ocho logros visibles y tres secretos. Los avisos de desbloqueo esperan a que salgas del lector.
+
+- **Primer capítulo**, **Ratón de biblioteca** y **Bibliófilo** se consiguen al terminar 1, 10 y 50 libros. También cuentan los libros marcados como leídos sin fecha.
+- **Coleccionista** requiere tener 100 libros. Los ejemplares idénticos solo cuentan una vez para los objetivos de libros y reseñas.
+- **Maratón literaria** suma 3 horas de lectura en un mismo día local, aunque cambies de libro. **Constancia** requiere leer 30 días consecutivos, incluso si cambia el año. Las barras muestran tu mejor día y tu mejor racha.
+- **Crítico literario** requiere escribir reseñas de 10 libros. **Explorador** cuenta 10 géneros distintos de libros empezados o terminados, incluidos los géneros adicionales.
+
+Los logros se calculan en tu equipo con el historial disponible. Los que ya habías conseguido al actualizar se identifican con **Por tu historial**. Los nuevos muestran la fecha de desbloqueo. Se conservan aunque elimines el libro o cambies su estado y se incluyen en las copias de seguridad de la biblioteca.
+
 ## Lectura y géneros en la versión 1.4.1
 
 En **Detalles del libro** elige el género principal y añade otros desde los desplegables. Con **Crear género** puedes añadir una categoría propia. La biblioteca y las estadísticas agrupan nombres que solo difieren en mayúsculas o espacios, como «misterio» y «Misterio». Al abrir tu catálogo también se unifican los nombres antiguos.

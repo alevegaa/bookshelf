@@ -90,7 +90,7 @@ function ranking() {
 }
 
 // Calendar-day indices avoid 23- and 25-hour intervals at DST boundaries.
-const dayIndex = (day: string) => Date.parse(day + 'T00:00:00Z') / 86400000
+export const dayIndex = (day: string) => Date.parse(day + 'T00:00:00Z') / 86400000
 export function summarize(books: Book[], history: ReadingHistory, year: number, today = localDay()) {
   const months = Array.from({ length: 12 }, () => ({ finished: 0, ms: 0, pages: 0 }))
   const authors = ranking(), genres = ranking()

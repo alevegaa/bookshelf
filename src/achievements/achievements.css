@@ -1,0 +1,178 @@
+.ach-page {font-variant-numeric: tabular-nums}
+.ach-page .content {padding-top: 30px}
+.ach-showcase {
+  --sky: #1d203b;
+  --halo: #6752ad;
+  display: flex;
+  align-items: center;
+  min-height: 192px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 27px 4%;
+  border-radius: 17px;
+  color: #fff;
+  background: radial-gradient(ellipse 32% 120% at 79% 60%, var(--halo), transparent),
+    linear-gradient(113deg, #171c30, var(--sky) 68%, #17192e);
+  box-shadow: inset 0 0 0 1px #e6deff20;
+}
+:is([data-library-theme="black-red"], [data-library-theme="white-red"]) .ach-showcase {--sky: #381b2b; --halo: #862d43}
+[data-library-theme="christmas"] .ach-showcase {--sky: #0c302d; --halo: #287054}
+.ach-art {height: 100%; width: 41%; position: absolute; right: 0; bottom: 0; z-index: -1}
+.ach-total {width: 56%; max-width: 570px}
+.ach-label, .ach-total > div, .ach-total h2, .ach-meta, .ach-meta span, .ach-progress, .ach-mystery,
+.ach-controls, .ach-controls > div, .ach-controls button, .ach-open, .ach-open small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ach-total .ach-label {font-size: 11px; font-weight: 750; letter-spacing: 1.8px; text-transform: uppercase; color: #ffe198}
+.ach-total h2 {margin: 9px 0 17px; color: #e9e9ff; font-weight: 500; font-size: 17px; letter-spacing: -.3px; flex-wrap: wrap; gap: 0 13px; align-items: baseline}
+.ach-total strong {font-size: 45px; color: white; font-weight: 800; letter-spacing: -1.6px}
+.ach-total strong span {font-size: 29px; letter-spacing: -.8px}
+.ach-total b {color: #ffe198; font-size: 13px; margin-left: 6px; white-space: nowrap}
+.ach-page progress {flex: 1; min-width: 0; height: 6px; appearance: none; background: transparent; border: 0}
+.ach-page progress::-webkit-progress-bar {background: var(--track); border-radius: 10px}
+.ach-page progress::-webkit-progress-value {background: var(--tone); border-radius: 10px}
+.ach-total progress {height: 9px}
+.ach-total progress::-webkit-progress-bar {background: #ffffff24}
+.ach-total progress::-webkit-progress-value {background: linear-gradient(90deg, #efa349, #ffe895); box-shadow: 0 0 12px #fed47c4d}
+.ach-controls {justify-content: space-between; margin: 24px 0 18px; flex-wrap: wrap; gap: 12px}
+.ach-controls > div {gap: 4px; flex-wrap: wrap}
+.ach-controls button, .ach-controls select, .ach-empty button {
+  color: var(--control-text);
+  background: none;
+  border: 0;
+  padding: 9px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.ach-controls button span {font-size: 11px; opacity: .8}
+.ach-controls button:hover, .ach-empty button:hover {background: var(--hover); color: var(--title)}
+.ach-controls button[aria-pressed="true"], .ach-empty button {background: var(--accent-surface); color: var(--accent-text)}
+.ach-controls select {border: 1px solid var(--control-line); color: var(--text); background: var(--panel); cursor: pointer; font-size: 12px}
+.ach-grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 15px}
+.ach-card {
+  background: var(--surface);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 21px;
+  padding: 20px 22px;
+  border-radius: 13px;
+  border: 1px solid var(--tile-border);
+}
+.ach-card.earned, .ach-toast {
+  background: linear-gradient(108deg, color-mix(in srgb, var(--tone) 10%, transparent), transparent 69%), var(--surface);
+  border: 1px solid color-mix(in srgb, var(--tone) 42%, var(--tile-border));
+}
+[data-rarity="common"] {--tone: #b7c8e0; --deep: #6a83a8; --ink: #475b75}
+[data-rarity="uncommon"] {--tone: #6cdebb; --deep: #318576; --ink: #116756}
+[data-rarity="rare"] {--tone: #76b8ff; --deep: #386cca; --ink: #1b589e}
+[data-rarity="epic"] {--tone: #c3a0ff; --deep: #8155cd; --ink: #6b3bb0}
+[data-rarity="legendary"] {--tone: #ffd078; --deep: #c87b29; --ink: #855000}
+.ach-card, .ach-toast {--label: var(--tone)}
+:is([data-library-theme="light"], [data-library-theme="white-red"]) :is(.ach-card, .ach-toast) {--label: var(--ink)}
+:is([data-library-theme="light"], [data-library-theme="white-red"]) .ach-card progress::-webkit-progress-value {background: var(--deep)}
+.ach-medal {
+  flex: 0 0 auto;
+  position: relative;
+  width: 74px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--deep) 32%, transparent));
+}
+.ach-medal::before, .ach-medal > div {
+  clip-path: polygon(50% 0, 94% 24%, 94% 76%, 50% 100%, 6% 76%, 6% 24%);
+}
+.ach-medal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from 25deg, var(--deep), white, var(--tone), var(--deep), var(--tone), white, var(--deep));
+}
+.ach-medal > div {
+  width: 88%;
+  height: 88%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, transparent 48%, #0001 48%),
+    radial-gradient(circle at 45% 10%, var(--tone), var(--deep) 51%, #161a33 103%);
+}
+.ach-medal > div svg {width: 51%; height: 51%; filter: drop-shadow(0 1px 2px #03071d61)}
+.ach-medal > span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  bottom: 1px;
+  right: 3px;
+  border: 2px solid var(--surface);
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  color: #101629;
+  background: var(--tone);
+}
+.ach-medal.locked {filter: none; color: color-mix(in srgb, var(--label) 64%, var(--control-text))}
+.ach-medal.locked::before {background: color-mix(in srgb, var(--tone) 24%, var(--tile-border))}
+.ach-medal.locked > div {height: 94%; width: 94%; background: color-mix(in srgb, var(--tone) 8%, var(--surface))}
+.ach-medal.locked svg {filter: none}
+.ach-info {flex: 1; min-width: 0}
+.ach-meta {justify-content: space-between; color: var(--control-text); font-size: 11px; flex-wrap: wrap}
+.ach-meta span {gap: 6px}
+.ach-meta span:first-child, .ach-open > div:last-child > span {font-size: 10px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--label); font-weight: 750}
+.ach-info h2 {font-size: 18px; letter-spacing: -.45px; margin: 8px 0 4px; color: var(--title)}
+.ach-info p, .ach-empty {font-size: 13px; line-height: 1.45; color: var(--control-text); margin: 0}
+.ach-progress, .ach-mystery {height: 15px; margin-top: 14px; gap: 13px; font-weight: 600; font-size: 12px; color: var(--control-text)}
+.ach-progress span {white-space: nowrap}
+.ach-card.earned .ach-progress {color: var(--label)}
+.ach-mystery {color: var(--control-text); opacity: .7}
+.ach-mystery i {height: 1px; flex: 1; background: var(--line)}
+.ach-empty {display: grid; justify-items: center; gap: 16px; padding: 60px 10px}
+.ach-toast {
+  display: flex;
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  width: min(335px, 90vw);
+  border-radius: 12px;
+  z-index: 5;
+  box-shadow: 0 8px 40px var(--shadow);
+  overflow: hidden;
+  animation: ach-pop .35s ease-out;
+}
+.ach-toast button {border: 0; background: none; color: var(--control-text)}
+.ach-toast button:hover {background: color-mix(in srgb, var(--tone) 10%, transparent)}
+.ach-open {padding: 15px 6px 15px 16px; gap: 14px; text-align: left; flex: 1}
+.ach-open .ach-medal {width: 58px}
+.ach-open strong {display: block; font-size: 16px; color: var(--title); margin: 3px 0}
+.ach-open small {font-size: 12px; gap: 4px}
+.ach-close {width: 36px; padding: 10px; display: flex; justify-content: center}
+@keyframes ach-pop {from {transform: translateY(28px); opacity: 0}}
+@media (prefers-reduced-motion: reduce) {.ach-toast {animation: none}}
+@media (max-width: 1190px) {
+  .ach-page .content, .ach-page .topbar {padding-inline: 3.5%}
+  .ach-grid {grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px}
+  .ach-card {padding: 17px 15px; gap: 14px}
+  .ach-medal {width: 58px}
+  .ach-controls button {padding: 9px}
+  .ach-total h2 {font-size: 15px}
+}
+@media (max-width: 850px) {
+  .ach-page .content {padding-top: 18px}
+  .ach-showcase {min-height: 163px; padding-block: 18px}
+  .ach-total h2 {font-size: 14px}
+  .ach-total strong {font-size: 35px}
+  .ach-total strong span {font-size: 23px}
+  .ach-controls {margin-block: 18px 12px}
+  .ach-controls button, .ach-controls select {font-size: 12px; gap: 5px}
+}
+@media (max-width: 620px) {
+  .ach-art {opacity: .3; width: 70%; right: -15%}
+  .ach-total {width: 90%}
+  .ach-card {gap: 8px}
+  .ach-medal {width: 46px}
+}

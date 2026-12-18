@@ -1,3 +1,4 @@
+import type { AchievementSnapshot } from './achievements'
 import type { ReadingHistory } from './readingStats'
 
 export type Format = 'epub' | 'pdf' | 'cbr'
@@ -78,7 +79,8 @@ export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'statu
   openLibraryId?: string
 }
 export interface ExtractedMetadata extends Edition { title?: string; author?: string; subjects?: string[] }
-export interface ImportResult { books: Book[]; collections: Collection[]; errors: string[] }
+export interface DuplicateImport { name: string; bookId: string; linked: boolean }
+export interface ImportResult { books: Book[]; collections: Collection[]; errors: string[]; duplicates: DuplicateImport[] }
 export interface DictionaryEntry {
   word: string
   meanings: { category: string; definition: string }[]
@@ -97,6 +99,8 @@ export interface UpdateStatus {
 }
 
 export interface LibraryApi {
+  getAchievements(): Promise<AchievementSnapshot>
+  onAchievementsChanged(listener: (state: AchievementSnapshot) => void): () => void
   getReadingHistory(): Promise<ReadingHistory>
   setReadingGoal(year: number, books: number | null): Promise<ReadingHistory>
   showReadingPages(id: string, pages: string[]): Promise<void>
@@ -114,6 +118,7 @@ export interface LibraryApi {
   setBookCollections(id: string, collectionIds: string[]): Promise<Collection[]>
   deleteBook(id: string): Promise<DeleteBookResult>
   listBooks(): Promise<Book[]>
+  identicalCopies(): Promise<string[][]>
   importBooks(collectionId?: string): Promise<ImportResult>
   removeFromCollection(id: string, bookIds: string[]): Promise<Collection[]>
   readComicPage(id: string, page: number): Promise<ComicPage>

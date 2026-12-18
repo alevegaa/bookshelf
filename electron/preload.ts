@@ -1,7 +1,14 @@
+import type { AchievementSnapshot } from './achievements'
 import { contextBridge, ipcRenderer } from 'electron'
 import type { LibraryApi, UpdateStatus } from './types'
 
 const api: LibraryApi = {
+  getAchievements: () => ipcRenderer.invoke('achievements:get'),
+  onAchievementsChanged: listener => {
+    const receive = (_event: Electron.IpcRendererEvent, state: AchievementSnapshot) => listener(state)
+    ipcRenderer.on('achievements:changed', receive)
+    return () => { ipcRenderer.removeListener('achievements:changed', receive) }
+  },
   getReadingHistory: () => ipcRenderer.invoke('reading:history'),
   setReadingGoal: (year, books) => ipcRenderer.invoke('reading:goal', year, books),
   showReadingPages: (id, pages) => ipcRenderer.invoke('reading:pages', id, pages),
@@ -22,6 +29,7 @@ const api: LibraryApi = {
   deleteCollection: id => ipcRenderer.invoke('library:delete-collection', id),
   setBookCollections: (id, collectionIds) => ipcRenderer.invoke('library:book-collections', id, collectionIds),
   deleteBook: id => ipcRenderer.invoke('library:delete-book', id),
+  identicalCopies: () => ipcRenderer.invoke('library:copies'),
   listBooks: () => ipcRenderer.invoke('library:list'),
   importBooks: collectionId => ipcRenderer.invoke('library:import',collectionId),
   removeFromCollection: (id,bookIds) => ipcRenderer.invoke('library:remove-from-collection',id,bookIds),

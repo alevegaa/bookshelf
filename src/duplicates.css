@@ -1,0 +1,26 @@
+.import-notice, .match-review {
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  margin-bottom: 18px; font-size: 13px;
+}
+.import-notice {display: flex; padding: 16px; gap: 12px; align-items: flex-start}
+.import-notice > div, .match-review summary strong, .match-groups button span:first-of-type {flex: 1; min-width: 0}
+.import-notice > svg {color: var(--green-text, #48ae8c)}
+.import-notice p, .match-review p {font-size: 12px; color: var(--control-text); line-height: 1.55; margin: 4px 0}
+.import-notice summary, .match-review summary {cursor: pointer; color: var(--accent-text)}
+.import-notice summary {font-size: 12px; margin-top: 7px}
+.import-notice button, .match-groups button {border: none; background: transparent; color: var(--accent-text)}
+.import-notice ul {list-style: none; padding: 0; max-height: 185px; overflow: auto; margin: 6px 0 0}
+.import-notice li {display: flex; align-items: center; gap: 10px; padding: 5px 0; overflow-wrap: anywhere}
+.import-notice li button {text-align: left; text-decoration: underline; font-size: 12px; overflow-wrap: anywhere}
+.match-review summary {display: flex; padding: 13px 16px; gap: 12px; align-items: center}
+.match-review[open] summary svg:last-child {transform: rotate(180deg)}
+.match-review p {margin: 0 16px 12px}
+.match-groups {max-height: 330px; overflow: auto; margin: 0 12px 12px; scrollbar-width: thin}
+.match-groups h3 {font-size: 12px; margin: 8px 4px}
+.match-groups button {display: flex; text-align: left; gap: 12px; align-items: center; width: 100%; padding: 10px; border-radius: 7px}
+.match-groups button:hover {background: var(--hover)}
+.match-groups button b {min-width: 46px; text-align: center; background: var(--active); border-radius: 6px; padding: 7px 4px}
+.match-groups button strong, .match-groups button small {display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+.match-groups button small {margin-top: 4px; font-size: 11px}
+.match-review summary span, .match-groups button {font-size: 12px}
+.match-review summary span, .match-groups button small, .match-groups button span:nth-of-type(2) {color: var(--control-text)}

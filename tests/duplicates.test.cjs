@@ -1,0 +1,106 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { mkdtemp, writeFile, rm, readdir, copyFile, readFile } = require('node:fs/promises')
+const { join } = require('node:path')
+const { tmpdir } = require('node:os')
+const { randomUUID } = require('node:crypto')
+const { Library } = require('../dist-electron/library')
+const { bookMatches } = require('../dist-electron/bookMatches')
+const { sampleComic } = require('./comic-fixtures.cjs')
+
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), 'bookshelf-duplicates-'))
+  t.after(() => rm(root,{recursive:true,force:true}))
+  const folder = join(root,'library')
+  const library = new Library(folder)
+  await library.init()
+  const file = join(root,'libro.pdf')
+  const renamed = join(root,'archivo renombrado.PDF')
+  await writeFile(file,'%PDF-1.4\nA')
+  await copyFile(file, renamed)
+  return {root,folder,library,file,renamed}
+}
+
+test('skips identical copies within a selection, across queued imports, and after reopening',async t=>{
+  const {root,folder,library,file,renamed} = await fixture(t)
+  const other = join(root, 'otra edición.pdf')
+  await writeFile(other, '%PDF-1.4\nB')
+  const [first,second] = await Promise.all([library.import([file,renamed,other,file]),library.import([renamed])])
+  assert.deepEqual(first.errors,[])
+  assert.equal(first.books.length,2)
+  assert.equal(first.duplicates.length,2)
+  assert.equal(second.duplicates.length,1)
+  assert.equal(first.duplicates[0].bookId,second.duplicates[0].bookId)
+  assert.equal((await readdir(join(folder,'books'))).length,2)
+  const reopened = new Library(folder)
+  await reopened.init()
+  const result = await reopened.import([renamed])
+  assert.equal(result.duplicates.length,1)
+  assert.equal(result.books.length,2)
+  await reopened.deleteBook(result.duplicates[0].bookId)
+  const again = await reopened.import([file])
+  assert.equal(again.books.length,2)
+  assert.equal(again.duplicates.length,0)
+  assert.equal(await readFile(file,'utf8'),'%PDF-1.4\nA')
+})
+
+test('reuse in a second collection retains the existing review, marks, position, favorite and history',async t=>{
+  const {root,library,file,renamed} = await fixture(t)
+  const [first] = await library.saveCollection(null,{name:'Una',bookIds:[]})
+  const [,second] = await library.saveCollection(null,{name:'Dos',bookIds:[]})
+  const {books:[{id}]} = await library.import([file], first.id)
+  const edited = await library.update(id,{title:'Corregido',favorite:true,progress:73,location:{kind:'pdf',page:4},
+    journal:{rating:4,recommended:true,review:'Reseña',quotes:[]},
+    annotations:[{id:randomUUID(),kind:'bookmark',location:{kind:'pdf',page:4},createdAt:new Date().toISOString()}]})
+  await library.recordReading(id,'2025-11-02',{ms:5000,pages:['4']})
+  const backup = await library.exportBackup(root)
+  await library.deleteBook(id)
+  await library.restoreBackup(backup)
+  const result = await library.import([renamed,file],second.id)
+  assert.deepEqual(result.books,[JSON.parse(JSON.stringify(edited))])
+  assert.deepEqual(result.collections.map(c=>c.bookIds),[[id],[id]])
+  assert.deepEqual(result.duplicates.map(d=>d.linked),[true,false])
+  assert.equal((await library.getReadingHistory()).byBook[id]['2025-11-02'].ms,5000)
+})
+
+test('renamed EPUB and CBR copies are recognized before comic extraction',async t=>{
+  const {root,folder,library} = await fixture(t)
+  const epub = join(root,'a.epub'), cbr = join(root,'b.cbr')
+  await writeFile(epub,Buffer.from([80,75,3,4,0,9]))
+  await writeFile(cbr,sampleComic().archive)
+  await copyFile(epub,epub+'.epub')
+  await copyFile(cbr,cbr+'.cbr')
+  const result = await library.import([epub,cbr,epub+'.epub',cbr+'.cbr'])
+  assert.deepEqual(result.errors,[])
+  assert.equal(result.books.length,2)
+  assert.equal(result.duplicates.length,2)
+  assert.equal((await readdir(join(folder,'comics'))).length,1)
+})
+
+test('a legacy catalog with identical files can be reviewed without deleting either copy',async t=>{
+  const {folder,library,file} = await fixture(t)
+  const {books:[book]} = await library.import([file])
+  const another = {...book,id:randomUUID(),title:'Nombre diferente',progress:40}
+  await copyFile(file,join(folder,'books',another.id+'.pdf'))
+  await writeFile(join(folder,'catalog.json'),JSON.stringify([book,another]))
+  const reopened = new Library(folder)
+  await reopened.init()
+  assert.deepEqual(reopened.identicalCopies(),[[book.id,another.id]])
+  assert.equal(reopened.list()[1].progress,40)
+  const groups = bookMatches(reopened.list(),reopened.identicalCopies())
+  assert.equal(groups[0].reason,'Archivos idénticos')
+  await reopened.deleteBook(book.id)
+  assert.deepEqual(reopened.identicalCopies(),[])
+  assert.equal((await reopened.import([file])).duplicates[0].bookId,another.id)
+})
+
+test('ISBN-10 and ISBN-13 and normalized author/title matches are advisory and grouped once',()=>{
+  const a = {id:'a',title:'El libro',author:'A. Vega',isbn:'0140328726'}
+  const b = {id:'b',title:' El   LIBRO  ',author:'a. VEGA',isbn:'9780140328721'}
+  assert.deepEqual(bookMatches([a,b],[]).map(g=>g.reason),['Mismo ISBN'])
+  assert.deepEqual(bookMatches([a,b],[['b','a']]).map(g=>g.reason),['Archivos idénticos'])
+  assert.deepEqual(bookMatches([a,{...b,isbn:''}],[]).map(g=>g.reason),['Mismo título y autor'])
+  assert.deepEqual(bookMatches([a,{...b,isbn:'',author:'Otro'}],[]),[])
+  const unknown = {...a,author:'Autor desconocido',isbn:''}
+  assert.deepEqual(bookMatches([unknown,{...unknown,id:'b'}],[]),[])
+})
