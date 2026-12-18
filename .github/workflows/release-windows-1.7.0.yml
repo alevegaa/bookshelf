@@ -1,0 +1,62 @@
+name: Publish Windows 1.7.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-windows-1.7.0.yml']
+
+# Promote the exact Windows installer tested in PR #12 (run 50348385326).
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: 0abaf8aa5f6bcfb85777678cb734597ab06f0026
+      INSTALLER: BookShelf.Setup.1.7.0.exe
+    steps:
+      - name: Verify the tested archive and the installer checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = "3f59f2866c27f57e3d231240e32d17961b21dc6c"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17248489353/zip" -o tested.zip
+          echo 'e4f879d82b65169e8fa3d328ae7f0fba87015f0f37741c94e0e45d3bce78aa6c  tested.zip' | sha256sum --check
+          unzip -p tested.zip 'BookShelf Setup 1.7.0.exe' > "$INSTALLER"
+          expected=$(unzip -p tested.zip SHA256.txt | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  $INSTALLER" > SHA256.txt
+          sha256sum --check SHA256.txt
+          cat SHA256.txt
+      - name: Publish stable Windows release
+        shell: bash
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Novedades de BookShelf 1.7.0
+
+          - **Modo de estudio.** Abre el temporizador desde la barra lateral o desde cualquier libro. En modo concentración o pantalla completa, mueve el ratón para verlo junto a **Salir**.
+          - **Ciclos automáticos.** Elige 25/5, 50/10, 52/17 o personaliza los minutos de estudio y descanso. Decide cuántas veces repetirlos, si quieres un descanso final y si prefieres avisos sonoros. La vista previa muestra la duración total.
+          - **Burbuja flotante.** Arrástrala para apartarla del texto. El anillo se vacía a medida que queda menos tiempo y cambia de azul a verde al descansar. Púlsala para pausar, reanudar, saltar un intervalo o terminar la sesión.
+          - **Estadísticas de lectura.** Las pausas y los descansos quedan fuera del tiempo de lectura. El reloj sigue en marcha al cambiar de libro o minimizar BookShelf y se pausa si bloqueas o suspendes el equipo.
+
+          ## Actualización para Windows de 64 bits
+
+          En BookShelf abre **Configuración → Actualizaciones → Buscar actualizaciones**. También puedes descargar **BookShelf.Setup.1.7.0.exe** y elegir conservar tus datos. El instalador sigue sin firma digital, por lo que Windows puede mostrar un aviso de editor desconocido.
+          NOTES
+          gh release create v1.7.0 "$INSTALLER" SHA256.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" --title "BookShelf 1.7.0" --notes-file notes.md --latest
+      - name: Check the public Windows download against the tested installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.7.0"
+          mkdir public
+          for file in "$INSTALLER" SHA256.txt; do
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 4 "$url/$file" -o "public/$file"
+            cmp "$file" "public/$file"
+          done
+          (cd public && sha256sum --check SHA256.txt)
