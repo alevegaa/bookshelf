@@ -75,7 +75,7 @@
   border-radius: 6px; font-size: 12px; background: var(--field); overflow-wrap: anywhere; cursor: pointer;
 }
 .editor-collections input, .comparison input, .metadata-switch input {width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex: none}
-.editor-actions {border-top: 1px solid var(--divider); padding: 18px 28px; justify-content: flex-end; gap: 12px}
+.editor-actions {flex-wrap:wrap;border-top: 1px solid var(--divider); padding: 18px 28px; justify-content: flex-end; gap: 12px}
 .editor-actions .tool-btn {color: var(--text)}
 .editor-actions i {width: 6px; height: 6px; border-radius: 50%; background: var(--accent-text)}
 .editor-main .editor-message {font-size: 12px; margin: 4px 28px 12px; overflow-wrap: anywhere}

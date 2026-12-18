@@ -1,6 +1,8 @@
+import { Editor, newCard } from '../learning/Editor'
+import type { Card } from '../../electron/learning'
 import { isComic } from '../../electron/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Minus, Plus, BookOpen, ListTree, Search, Bookmark, Highlighter, SlidersHorizontal, Maximize, Minimize, Trash2, X, StickyNote, Quote, BookA, Volume2, Focus, Timer } from 'lucide-react'
+import { ArrowLeft, Minus, Plus, BookOpen, ListTree, Search, Bookmark, Highlighter, SlidersHorizontal, Maximize, Minimize, Trash2, X, StickyNote, Quote, BookA, Volume2, Focus, Timer, GraduationCap, Layers } from 'lucide-react'
 import type { Annotation, Book, BookPatch, BookQuote, HighlightColor, Location } from '../../electron/types'
 import { journalLimits } from '../../electron/types'
 import { dictionaryWord } from '../../electron/readerTools'
@@ -14,7 +16,7 @@ import { colorNames, defaults, emptyControls, highlightColors } from './model'
 import type { ReaderSettings, SearchHit, TextSelection, PageInfo } from './model'
 import './reader.css'
 
-export interface ReaderProps { book:Book; openStudy:()=>void; studyBreak:boolean; backLabel?:'Inicio'|'Biblioteca'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
+export interface ReaderProps { book:Book; openStudy:()=>void; studyBreak:boolean; studying:boolean; timed:boolean; togglePurpose:()=>void; backLabel?:'Inicio'|'Biblioteca'|'Centro de estudio'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
 type Panel = 'toc'|'search'|'marks'|'dictionary'|null
 function loadSettings(comic:boolean): ReaderSettings {
   try {
@@ -43,7 +45,7 @@ function PdfPageJump({info,jump}:{info:PageInfo;jump:(page:number)=>void}){
   }
   return <label className="reader-page-jump" title="Ir a la página"><input aria-label="Ir a la página" type="number" min={1} max={info.total} value={editing?draft:String(info.current)} onFocus={()=>{editingRef.current=true;setDraft(String(info.current));setEditing(true)}} onChange={event=>setDraft(event.currentTarget.value)} onBlur={event=>submit(event.currentTarget.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();submit(event.currentTarget.value);event.currentTarget.blur()}}}/><span> / {info.total}</span></label>
 }
-export function Reader({book,openStudy,studyBreak,backLabel='Biblioteca',onPosition,onClose,onQuote}:ReaderProps) {
+export function Reader({book,openStudy,studyBreak,studying,timed,togglePurpose,backLabel='Biblioteca',onPosition,onClose,onQuote}:ReaderProps) {
   const [data,setData]=useState<ArrayBuffer>()
   const [error,setError]=useState('')
   const [trackingError, setTrackingError] = useState(false)
@@ -73,6 +75,8 @@ export function Reader({book,openStudy,studyBreak,backLabel='Biblioteca',onPosit
   const marksRef=useRef(marks)
   const [selection,setSelection]=useState<TextSelection>()
   const [note,setNote]=useState('')
+  const [card,setCard]=useState<Card>()
+  const [cardSaved,setCardSaved]=useState(false)
   const [quoteBusy,setQuoteBusy]=useState(false)
   const [quoteFeedback,setQuoteFeedback]=useState<{selection:TextSelection;message:string;error:boolean}>()
   const [color,setColor]=useState<HighlightColor>('yellow')
@@ -86,6 +90,12 @@ export function Reader({book,openStudy,studyBreak,backLabel='Biblioteca',onPosit
   const controls=useRef({...emptyControls})
   const callback=useRef(onPosition)
   callback.current=onPosition
+  const previousMode=useRef(studying)
+  useEffect(()=>{
+    // Switching in place keeps the visible page. Later openings resume each mode independently.
+    if(studying && !previousMode.current && position) callback.current({location:position})
+    previousMode.current=studying
+  },[studying,position])
   const audio=useNarration(book.format==='epub', controls)
   useEffect(()=>{
     // Leave resuming the narration to the reader, even when the next cycle starts.
@@ -125,6 +135,7 @@ export function Reader({book,openStudy,studyBreak,backLabel='Biblioteca',onPosit
   },[settings,comic])
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
+      if(document.querySelector('dialog[open]'))return
       if(e.key==='Escape'){dismiss();return}
       if(e.key==='F11'){e.preventDefault();if(!e.repeat)toggleFocus(true);return}
       if(e.target instanceof HTMLElement&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return
@@ -147,7 +158,7 @@ export function Reader({book,openStudy,studyBreak,backLabel='Biblioteca',onPosit
   const createMark=(kind:Annotation['kind'],data:Partial<Annotation>={})=>{
     const location=data.location||position
     if(!location)return
-    modify([...marksRef.current,{id:crypto.randomUUID(),kind,location,createdAt:new Date().toISOString(),...data}])
+    modify([...marksRef.current,{id:crypto.randomUUID(),kind,location,study:studying||undefined,createdAt:new Date().toISOString(),...data}])
   }
   const bookmark=()=>{
     if(!position)return
@@ -192,10 +203,21 @@ export function Reader({book,openStudy,studyBreak,backLabel='Biblioteca',onPosit
   const changeScale=(delta:number)=>setSettings(s=>book.format==='epub'?{...s,epubScale:Math.min(200,Math.max(70,s.epubScale+delta))}:{...s,pdfScale:Math.min(300,Math.max(50,s.pdfScale+delta))})
   const patchSettings=(patch:Partial<ReaderSettings>)=>setSettings(s=>({...s,...patch}))
   return <section className={'reader-shell theme-'+settings.theme+' texture-'+settings.texture+(focus?' reader-focus':'')}>
+    {card&&<Editor draft={card} books={[book]} save={async item=>{
+      if(!window.bookshelf) throw new Error('Biblioteca no disponible.')
+      await window.bookshelf.changeLearning({type:'save',item})
+      setCardSaved(true)
+    }} close={()=>setCard(undefined)}/>}
     {trackingError && <div className="reader-save-error" role="alert">No se pudo registrar la lectura.<button aria-label="Cerrar aviso" onClick={()=>setTrackingError(false)}><X size={15}/></button></div>}
     {!focus&&<header className="reader-top">
       <button className="reader-button" aria-label={backLabel} onClick={onClose}><ArrowLeft size={18}/> <span>{backLabel}</span></button>
       <div className="reader-heading"><BookOpen size={18}/><div><strong>{book.title}</strong><small>{book.format.toUpperCase()} · {book.author}{book.format==='epub'&&pageInfo? ' · Pág. '+pageInfo.current+' de '+pageInfo.total+' en el capítulo':''}</small></div></div>
+      <button className="reader-purpose" aria-pressed={studying} onClick={togglePurpose}
+        title={timed?'El temporizador está activo. Termina la sesión para pasar a lectura.':
+          studying?'Volver a la lectura de ocio':'Cambiar a estudio sin sumar tiempo al objetivo de lectura'}
+        aria-label={timed?'Ver sesión de estudio':studying?'Cambiar a lectura':'Cambiar a estudio'}>
+        {studying?<GraduationCap size={16}/>:<BookOpen size={16}/>}{studying?'Estudio':'Lectura'}
+      </button>
       <div className="reader-tools">
         {book.format==='epub'&&<button className={'reader-button '+(panel==='toc'?'active':'')} onClick={()=>togglePanel('toc')} aria-label="Índice" title="Índice"><ListTree size={18}/></button>}
         {book.format==='epub'&&<>
@@ -238,10 +260,16 @@ export function Reader({book,openStudy,studyBreak,backLabel='Biblioteca',onPosit
         </div>}
         <textarea value={note} onChange={e=>setNote(e.target.value)} placeholder={selection?'Nota sobre el fragmento (opcional)':'Escribe una nota sobre esta página…'} aria-label="Nota"/>
         <div className="mark-actions">{selection&&<button className="reader-button" onClick={()=>addSelection('highlight')}><Highlighter size={15}/> Subrayar</button>}<button className="reader-button" disabled={!note.trim()||(!selection&&!position)} onClick={()=>addSelection('note')}><StickyNote size={15}/> Guardar nota</button>{selection&&<button className="reader-button" aria-label="Cancelar selección" onClick={()=>setSelection(undefined)}><X size={15}/></button>}</div>
+        {selection && <button className="reader-button save-quote-btn" onClick={()=>{setCardSaved(false);setCard(newCard(book.id,selection.text))}}><Layers size={15}/>Crear tarjeta</button>}
+        {cardSaved&&<small className="quote-feedback" role="status">Tarjeta guardada en el centro de estudio.</small>}
         {selection&&<><button className="reader-button save-quote-btn" disabled={quoteBusy||!selection.text.trim()||(quoteFeedback?.selection===selection&&!quoteFeedback.error)} onClick={()=>void saveQuote()}><Quote size={15}/> {quoteBusy?'Guardando…':'Guardar como frase'}</button>{quoteFeedback?.selection===selection&&<small className={'quote-feedback'+(quoteFeedback.error?' error':'')} role={quoteFeedback.error?'alert':'status'}>{quoteFeedback.message}</small>}</>}
       </div>{marks.length===0&&<p>{comic?'No hay marcadores ni notas. Marca una página o escribe una nota.':'No hay marcadores ni notas. Selecciona texto para subrayarlo o marca una página.'}</p>}{marks.map(mark=><div className="saved-mark" key={mark.id}>
         <button className="saved-mark-link" onClick={()=>controls.current.jump(mark.location)}><span className="mark-label" style={{color:mark.kind==='bookmark'?'var(--accent)':highlightColors[mark.color||'yellow']}}>{mark.kind==='bookmark'?'Marcador':mark.kind==='highlight'?'Subrayado':'Nota'} {mark.location.kind!=='epub'?'· Pág. '+mark.location.page:''}</span>{mark.text&&<span>{mark.text}</span>}{mark.note&&<span className="mark-note">{mark.note}</span>}</button>
-        {editing===mark.id?<div className="mark-edit"><textarea defaultValue={mark.note||''} aria-label="Editar nota" onBlur={e=>{modify(marksRef.current.map(m=>m.id===mark.id?{...m,note:e.target.value}:m));setEditing(undefined)}} autoFocus/><small>Se guarda al salir del campo</small></div>:<div className="mark-edit-actions"><button title="Editar nota" onClick={()=>setEditing(mark.id)}><StickyNote size={14}/></button><button title="Eliminar anotación" onClick={()=>modify(marksRef.current.filter(m=>m.id!==mark.id))}><Trash2 size={14}/></button></div>}
+        {editing===mark.id?<div className="mark-edit"><textarea defaultValue={mark.note||''} aria-label="Editar nota" onBlur={e=>{modify(marksRef.current.map(m=>m.id===mark.id?{...m,note:e.target.value}:m));setEditing(undefined)}} autoFocus/><small>Se guarda al salir del campo</small></div>:<div className="mark-edit-actions">
+          {(mark.text||mark.note)&&<button title="Crear tarjeta" aria-label="Crear tarjeta desde anotación" onClick={()=>{
+            setCardSaved(false); setCard(newCard(book.id,mark.text||mark.note,mark.id,mark.topic))
+          }}><Layers size={14}/>Tarjeta</button>}
+          <button title="Editar nota" onClick={()=>setEditing(mark.id)}><StickyNote size={14}/></button><button title="Eliminar anotación" onClick={()=>modify(marksRef.current.filter(m=>m.id!==mark.id))}><Trash2 size={14}/></button></div>}
       </div>)}</aside>}
       {error?<div className="reader-message" role="alert"><h2>No se pudo abrir el libro</h2><p>{error}</p><button className="reader-button" onClick={onClose}>{backLabel==='Inicio'?'Volver a Inicio':'Volver a la biblioteca'}</button></div>:comic?<ComicReader book={{...book,location:position}} settings={settings} controls={controls} onPosition={save} progress={progress} progressVisible={progressVisible&&!focus} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:book.format==='pdf'?<PdfReader book={book} settings={settings} controls={controls} onPosition={save} annotations={marks} onSelection={choose} progress={progress} progressVisible={progressVisible&&!focus} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:!data?<div className="reader-message" role="status">Abriendo libro…</div>:<EpubReader book={book} data={data} settings={settings} tocOpen={panel==='toc'&&!focus} controls={controls} onPosition={save} annotations={marks} onSelection={choose} onEscape={dismiss} onFocus={toggleFocus} progress={progress} progressVisible={progressVisible&&!focus} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>}
     </div>

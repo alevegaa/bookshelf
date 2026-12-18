@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, Check, Globe2, ImagePlus, RefreshCw, Save, Trash2, X } from 'lucide-react'
+import { BookOpen, Check, GraduationCap, Globe2, ImagePlus, RefreshCw, Save, Trash2, X } from 'lucide-react'
 import type { Book, BookPatch, Status, Collection } from '../electron/types'
 import { isbn, otherGenres, validPublication } from '../electron/metadata'
 import { localDay, validDay } from '../electron/readingStats'
@@ -12,6 +12,8 @@ type Props = {
   book: Book
   genres: string[]
   update: (patch: BookPatch) => Promise<void>
+  study: () => void
+  timed:boolean
   read: () => void
   close: () => void
   refresh: () => Promise<void>
@@ -22,7 +24,7 @@ type Props = {
   remove: () => Promise<void>
 }
 
-export function BookDetails({book, update, read, close, refresh, chooseCover, busy, genres, collections, setCollections, remove}: Props) {
+export function BookDetails({book, update, study, timed, read, close, refresh, chooseCover, busy, genres, collections, setCollections, remove}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mutating, setMutating] = useState(false)
   const [error, setError] = useState('')
@@ -142,7 +144,11 @@ export function BookDetails({book, update, read, close, refresh, chooseCover, bu
           <div className="editor-actions">
             <button className="tool-btn" disabled={locked || !!discrepancy} onClick={() => void run(save)}>
               <Save size={16}/> Guardar cambios{dirty && <i aria-hidden="true"/>}</button>
-            <button className="primary-btn" disabled={locked || !!discrepancy} onClick={() => void run(async () => {await save();read()})}>
+            <button className="tool-btn" disabled={locked || !!discrepancy} onClick={() => void run(async () => {await save();study()})}>
+              <GraduationCap size={17}/> Estudiar
+            </button>
+            <button className="primary-btn" disabled={locked || !!discrepancy || timed}
+              title={timed?'Termina el temporizador para leer por ocio':undefined} onClick={() => void run(async () => {await save();read()})}>
               <BookOpen size={17}/> {book.location ? 'Continuar lectura' : 'Leer ahora'}
             </button>
           </div>

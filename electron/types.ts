@@ -1,3 +1,4 @@
+import type { Learning, LearningCommand, Purpose } from './learning'
 import type { SmartFilter } from './collections'
 import type { AchievementSnapshot } from './achievements'
 import type { ReadingHistory } from './readingStats'
@@ -17,6 +18,8 @@ export interface Annotation {
   id: string
   kind: 'bookmark' | 'highlight' | 'note'
   location: MarkLocation
+  topic?:string
+  study?:boolean
   text?: string
   note?: string
   color?: HighlightColor
@@ -64,6 +67,7 @@ export interface Book extends Edition {
   progress: number
   favorite: boolean
   location?: Location
+  studyLocation?: Location
   addedAt: string
   lastReadAt?: number
   finishedOn?: string
@@ -111,6 +115,10 @@ export interface ExportOptions {
 }
 
 export interface LibraryApi {
+  getLearning(): Promise<Learning>
+  changeLearning(command:LearningCommand): Promise<Learning>
+  setPurpose(purpose:Purpose): Promise<void>
+  pinStudy(pin:boolean): Promise<void>
   getStudy(): Promise<StudyState | null>
   studyCommand(command: StudyCommand): Promise<void>
   onStudyChanged(listener: (state: StudyState | null) => void): () => void

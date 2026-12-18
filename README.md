@@ -18,6 +18,31 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Centro de estudio en la versión 1.8.0
+
+En **Centro de estudio → Hoy** puedes seleccionar un libro, ver el plan del día y repasar las tarjetas pendientes. También puedes pulsar **Estudiar** en la ficha de un libro. Para leer por ocio, ábrelo desde **Inicio** o **Biblioteca** sin un temporizador activo.
+
+### Dos formas de usar un mismo libro
+
+El botón **Lectura** o **Estudio** del lector permite cambiar de modo sin abandonar la página. BookShelf recuerda dos posiciones independientes. La primera vez que estudies un libro, partirás de la página en la que estabas leyendo. Estudiar el final de un tema deja intactos el progreso de ocio, los libros terminados, el objetivo anual, las páginas y la racha de lectura. El historial anterior se conserva.
+
+Iniciar el temporizador activa el estudio. Para volver a leer por ocio, termina la sesión y pulsa **Estudio** en el lector. También puedes estudiar sin temporizador.
+
+### Preparar y repasar material
+
+- **Tarjetas.** Abre **Marcadores y notas** y pulsa **Tarjeta** en un subrayado. Escribe la pregunta y revisa la respuesta. También puedes crear tarjetas sin libro. Pulsa el título del libro para volver al pasaje si la anotación sigue disponible.
+- **Repaso espaciado.** Pulsa **Mostrar respuesta** y elige cuánto te ha costado recordarla. En el primer repaso, **Otra vez** programa la tarjeta para dentro de 10 minutos, **Difícil** para dentro de una hora, **Bien** para mañana y **Fácil** para dentro de cuatro días. El intervalo se ajusta en los repasos siguientes.
+- **Exámenes.** Crea preguntas con dos a seis opciones y una respuesta correcta. Al terminar verás los aciertos y errores. El historial guarda el título, la fecha y la puntuación de cada intento.
+- **Cuaderno.** Reúne apuntes, notas, marcadores y subrayados. Asigna temas, filtra por libro o busca en el texto. Las anotaciones son compartidas por los dos modos.
+- **Calendario.** Selecciona un día para planificar tareas, asignarles un libro y marcarlas como completadas. También muestra los repasos programados.
+- **Estadísticas.** Consulta el tiempo de estudio y descanso, los ciclos completos, las tarjetas repasadas y los aciertos en exámenes. Sin temporizador se mide la actividad en libros de estudio, repasos y exámenes mientras la aplicación está en primer plano, con el mismo límite de inactividad de cinco minutos del lector. Con temporizador se registra cada intervalo una sola vez, incluso al minimizar. Las pausas manuales no suman tiempo. Saltar un bloque de estudio no suma un ciclo.
+
+### Burbuja sobre otras aplicaciones
+
+Inicia el temporizador, pulsa la burbuja y elige **Fijar sobre otras ventanas**. Arrastra la burbuja externa para moverla. Puedes pausar, reanudar, saltar un intervalo o pulsar la flecha para volver a BookShelf. Cerrar BookShelf termina la sesión.
+
+El material de estudio y los resultados se guardan en el equipo y en **Copias de seguridad**. Para trasladarlos usa una copia completa. La exportación del catálogo a CSV o JSON deja fuera las tarjetas, los apuntes independientes, el calendario y los exámenes.
+
 ## Modo de estudio en la versión 1.7.0
 
 Abre **Modo de estudio** en la barra lateral o pulsa el icono del temporizador dentro de un EPUB, PDF, CBR o CBZ. Puedes estudiar con BookShelf abierto aunque no estés leyendo un libro.

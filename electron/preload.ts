@@ -4,6 +4,10 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { LibraryApi, UpdateStatus } from './types'
 
 const api: LibraryApi = {
+  getLearning: () => ipcRenderer.invoke('learning:get'),
+  changeLearning: command => ipcRenderer.invoke('learning:change', command),
+  setPurpose: purpose => ipcRenderer.invoke('learning:purpose', purpose),
+  pinStudy: pin => ipcRenderer.invoke('study:pin', pin),
   getStudy: () => ipcRenderer.invoke('study:get'),
   studyCommand: command => ipcRenderer.invoke('study:command', command),
   onStudyChanged: listener => {

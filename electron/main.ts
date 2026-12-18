@@ -11,7 +11,7 @@ import { Dictionary } from './dictionary'
 import { OpenLibrary } from './openLibrary'
 import { registerReading } from './readingIpc'
 import { registerUpdates } from './updateIpc'
-import type { ExportOptions, BookPatch, CollectionDraft, ExtractedMetadata } from './types'
+import type { ExportOptions, CollectionDraft, ExtractedMetadata } from './types'
 
 const devUrl = !app.isPackaged && process.env.VITE_DEV_SERVER_URL === 'http://127.0.0.1:5173' ? process.env.VITE_DEV_SERVER_URL : undefined
 const rendererUrl = new URL(devUrl || pathToFileURL(join(__dirname, '../dist/index.html')).href).href
@@ -104,7 +104,6 @@ async function start() {
   ipcMain.handle('library:read', (event, id: string) => { assertRenderer(event); return library.read(id) })
   ipcMain.handle('library:pdf-size', (event, id: string) => { assertRenderer(event); return library.pdfSize(id) })
   ipcMain.handle('library:pdf-range', (event, id: string, begin: number, end: number) => { assertRenderer(event); return library.readPdfRange(id, begin, end) })
-  ipcMain.handle('library:update', (event, id: string, patch: BookPatch) => { assertRenderer(event); return library.update(id, patch) })
   ipcMain.handle('library:cover', (event, id: string) => { assertRenderer(event); return library.readCover(id) })
   ipcMain.handle('library:choose-cover', async (event, id: string) => {
     assertRenderer(event)
@@ -140,7 +139,7 @@ async function start() {
     return speech.render(text, name, lang)
   })
   ipcMain.handle('reader:stop-voice', event => { assertRenderer(event); speech.cancel() })
-  app.on('browser-window-created', (_event, win) => win.once('closed', () => speech.cancel()))
+  app.on('browser-window-created', (_event, win) => win.once('closed', () => {if (!mainWindow || mainWindow===win) speech.cancel()}))
   const dictionary = new Dictionary()
   ipcMain.handle('reader:define', (event, word) => { assertRenderer(event); return dictionary.lookup(word) })
   ipcMain.handle('reader:source', async (event, word) => {
@@ -149,7 +148,7 @@ async function start() {
   })
   ipcMain.handle('reader:fullscreen', (event, on: boolean) => { assertRenderer(event); mainWindow!.setFullScreen(on===true) })
   await registerUpdates(library, () => mainWindow, assertRenderer)
-  const trackReading = registerReading(library, assertRenderer)
+  const trackReading = registerReading(library, assertRenderer, rendererUrl)
   createWindow(trackReading)
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(trackReading) })
 }

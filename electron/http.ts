@@ -1,4 +1,4 @@
-export const userAgent = 'BookShelf/1.7.0 (+https://github.com/alevegaa/bookshelf)'
+export const userAgent = 'BookShelf/1.8.0 (+https://github.com/alevegaa/bookshelf)'
 
 export async function readBytes(response: Response, max: number, unavailable: string) {
   if (!response.body || Number(response.headers.get('content-length')) > max) {
