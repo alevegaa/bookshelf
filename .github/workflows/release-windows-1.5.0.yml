@@ -1,0 +1,62 @@
+name: Publish Windows 1.5.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-windows-1.5.0.yml']
+
+# Promote the exact Windows installer tested in PR #10 (run 50291619389).
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: 4204ab89b0393eeefbddbfb78fd5d6575c6f8005
+      INSTALLER: BookShelf.Setup.1.5.0.exe
+    steps:
+      - name: Verify the tested archive and the installer checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = "30ce01702a59669c27216a6d8bfd243fac0cb01b"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17223523090/zip" -o tested.zip
+          echo '5c0e209da23ae51baa87776dd4f610345e4f07263030d6b2d5ae50ee2d02d497  tested.zip' | sha256sum --check
+          unzip -p tested.zip 'BookShelf Setup 1.5.0.exe' > "$INSTALLER"
+          expected=$(unzip -p tested.zip SHA256.txt | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  $INSTALLER" > SHA256.txt
+          sha256sum --check SHA256.txt
+          cat SHA256.txt
+      - name: Publish stable Windows release
+        shell: bash
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Novedades de BookShelf 1.5.0
+
+          - **Importación sin duplicados.** Si añades un EPUB, PDF o CBR idéntico a otro que ya tienes, BookShelf conserva la ficha, las notas, la reseña y el progreso, incluso si cambiaste el nombre del archivo. Al importarlo desde una colección, añade a ella el libro existente.
+          - **Revisión de ediciones.** Abre **Todos los libros → Revisar posibles duplicados** para comparar copias anteriores y coincidencias por ISBN o por título y autor. Tú decides qué fichas conservar. BookShelf no elimina ninguna automáticamente.
+          - **Logros de lectura.** En **Logros** encontrarás ocho retos visibles, tres secretos y cinco niveles de rareza. Puedes consultar el progreso y filtrar los logros. Los avisos esperan a que salgas del lector.
+          - **Tu historial cuenta.** Los logros que ya habías conseguido se reconocen al actualizar. Se guardan en tu equipo y en las copias de seguridad de la biblioteca.
+
+          ## Actualización para Windows de 64 bits
+
+          En BookShelf abre **Configuración → Actualizaciones → Buscar actualizaciones**. También puedes descargar **BookShelf.Setup.1.5.0.exe** y elegir conservar tus datos. El instalador sigue sin firma digital, por lo que Windows puede mostrar un aviso de editor desconocido.
+          NOTES
+          gh release create v1.5.0 "$INSTALLER" SHA256.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" --title "BookShelf 1.5.0" --notes-file notes.md --latest
+      - name: Check the public Windows download against the tested installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.5.0"
+          mkdir public
+          for file in "$INSTALLER" SHA256.txt; do
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 4 "$url/$file" -o "public/$file"
+            cmp "$file" "public/$file"
+          done
+          (cd public && sha256sum --check SHA256.txt)
