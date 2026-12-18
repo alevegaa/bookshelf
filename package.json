@@ -1,6 +1,6 @@
 {
   "name": "bookshelf",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "A local-first ebook library for desktop",
   "main": "dist-electron/main.js",
@@ -12,7 +12,7 @@
     "package": "npm run build && node scripts/generate-icon.cjs && electron-builder",
     "build:electron": "tsc -p electron/tsconfig.json && node scripts/build-voice.cjs",
     "test:reader": "python tests/make-fixtures.py && electron tests/reader-ui.cjs",
-    "test": "npm run build:electron && node --test tests/library.test.cjs tests/updates.test.cjs tests/reading.test.cjs tests/home.test.cjs tests/metadata.test.cjs tests/reader-tools.test.cjs tests/duplicates.test.cjs tests/achievements.test.cjs"
+    "test": "npm run build:electron && node --test tests/library.test.cjs tests/updates.test.cjs tests/reading.test.cjs tests/home.test.cjs tests/metadata.test.cjs tests/reader-tools.test.cjs tests/duplicates.test.cjs tests/achievements.test.cjs tests/collections-export.test.cjs tests/cbz.test.cjs"
   },
   "dependencies": {
     "epubjs": "0.3.93",
@@ -21,17 +21,20 @@
     "node-unrar-js": "2.0.2",
     "pdfjs-dist": "4.10.38",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
+    "@types/yauzl": "3.4.0",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
+    "jszip": "3.10.2",
     "typescript": "~5.7.2",
     "vite": "^6.0.5",
     "wait-on": "^8.0.1"

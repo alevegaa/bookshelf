@@ -1,9 +1,14 @@
+import type { SmartFilter } from './collections'
 import type { AchievementSnapshot } from './achievements'
 import type { ReadingHistory } from './readingStats'
 
-export type Format = 'epub' | 'pdf' | 'cbr'
+export const formats = ['epub', 'pdf', 'cbr', 'cbz'] as const
+export type Format = typeof formats[number]
+export function isComic(format: Format): format is 'cbr' | 'cbz' {
+  return format === 'cbr' || format === 'cbz'
+}
 export type Status = 'Pendiente' | 'En lectura' | 'Leído'
-export type Location = { kind: 'epub'; cfi: string } | { kind: 'pdf'; page: number } | { kind: 'cbr'; page: number }
+export type Location = { kind: 'epub'; cfi: string } | { kind: 'pdf'; page: number } | { kind: 'cbr' | 'cbz'; page: number }
 export interface PageRect { x: number; y: number; width: number; height: number }
 export type MarkLocation = Location & { rects?: PageRect[] }
 export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink'
@@ -86,8 +91,8 @@ export interface DictionaryEntry {
   meanings: { category: string; definition: string }[]
 }
 export interface ComicPage { bytes: ArrayBuffer; mime: string }
-export interface Collection { id: string; name: string; bookIds: string[] }
-export interface CollectionDraft { name: string; bookIds: string[] }
+export interface Collection extends CollectionDraft { id: string }
+export interface CollectionDraft { name: string; bookIds: string[]; smart?: SmartFilter }
 export interface DeleteBookResult { books: Book[]; collections: Collection[]; warnings: string[] }
 export interface UpdateStatus {
   phase: 'unsupported' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'installing' | 'error'
@@ -98,7 +103,14 @@ export interface UpdateStatus {
   message?: string
 }
 
+export interface ExportOptions {
+  format: 'csv' | 'json'
+  separator: ',' | ';'
+  includeNotes: boolean
+}
+
 export interface LibraryApi {
+  exportCatalog(options: ExportOptions): Promise<string | null>
   getAchievements(): Promise<AchievementSnapshot>
   onAchievementsChanged(listener: (state: AchievementSnapshot) => void): () => void
   getReadingHistory(): Promise<ReadingHistory>

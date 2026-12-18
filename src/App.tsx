@@ -1,5 +1,6 @@
+import { resolveCollections } from '../electron/collections'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { House, ChartColumn, Trophy, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
+import { House, ChartColumn, Trophy, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, ListFilter, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
 import type { Book, BookPatch, BookQuote, ReadingJournal, DuplicateImport, Collection, CollectionDraft, UpdateStatus } from '../electron/types'
 import { formatBookRating } from '../electron/types'
 import { sortBooks, bookSortOptions, parseBookSort, getBookSortOption, reverseBookSort, isAscendingBookSort } from '../electron/librarySort'
@@ -34,7 +35,8 @@ export default function App() {
   const appearance = useLibraryTheme()
   const [updates, setUpdates] = useState<UpdateStatus>()
   const [books, setBooks] = useState<Book[]>([])
-  const [collections,setCollections]=useState<Collection[]>([])
+  const [savedCollections,setCollections]=useState<Collection[]>([])
+  const collections = useMemo(() => resolveCollections(savedCollections, books), [savedCollections, books])
   const [collectionId,setCollectionId]=useState<string>()
   const [removing,setRemoving]=useState(false)
   const [removeIds,setRemoveIds]=useState<string[]>([])
@@ -42,6 +44,7 @@ export default function App() {
   const [collectionEditor,setCollectionEditor]=useState<{id?:string;initialIds:string[]}>()
   const deletedBooks=useRef(new Set<string>())
   const activeCollection=collections.find(c=>c.id===collectionId)
+  const members = useMemo(() => activeCollection && new Set(activeCollection.bookIds), [activeCollection])
   const [filter, setFilter] = useState<Filter>('Todos')
   const [query, setQuery] = useState('')
   const [genre, setGenre] = useState('')
@@ -104,8 +107,8 @@ export default function App() {
     const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     const matches = normalize([book.title, book.author, book.publisher, book.isbn, ...bookGenres(book)].join(' ')).includes(normalize(query)) ||
       (!!book.isbn && /^[\dXx -]+$/.test(query) && !!query.replace(/[ -]/g,'') && book.isbn.includes(query.replace(/[ -]/g,'').toUpperCase()))
-    return (!activeCollection || activeCollection.bookIds.includes(book.id)) && matches && (!genre || bookGenres(book).includes(genre)) && (filter === 'Todos' || (filter === 'Favoritos' ? book.favorite : book.status === filter))
-  }),bookSort), [page, books, filter, query, genre,activeCollection,bookSort])
+    return (!members || members.has(book.id)) && matches && (!genre || bookGenres(book).includes(genre)) && (filter === 'Todos' || (filter === 'Favoritos' ? book.favorite : book.status === filter))
+  }),bookSort), [page, books, filter, query, genre,members,bookSort])
   const counts = { all: books.length, reading: books.filter(b => b.status === 'En lectura').length, done: books.filter(b => b.status === 'Leído').length }
 
   const cancelRemove=()=>{setRemoving(false);setRemoveIds([])}
@@ -239,7 +242,7 @@ export default function App() {
     {error && <div className="library-notice error" role="alert"><span>{error}</span><button aria-label="Cerrar aviso" onClick={()=>setError('')}><X size={17}/></button></div>}
   </>
 
-  return <div className="app-shell" data-library-theme={appearance.theme}>
+  return <div className="app-shell" data-library-theme={appearance.base} data-custom-theme={appearance.style ? appearance.theme : undefined} style={appearance.style}>
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><BookOpen size={21}/></div><span>Book<span className="brand-light">Shelf</span></span></div>
       <nav className="main-nav" aria-label="Principal">
@@ -269,7 +272,7 @@ export default function App() {
       <div className="side-divider"/>
       <div className="collection-side-head"><span className="side-label">COLECCIONES</span><button className="sidebar-add" aria-label="Nueva colección" title="Nueva colección" disabled={!api||loading||importing||removing||removeBusy} onClick={()=>setCollectionEditor({initialIds:[]})}><FolderPlus size={18}/></button></div>
       <nav className="collection-nav" aria-label="Colecciones">
-        {collections.map(c=><button key={c.id} title={c.name} className={'nav-item collection-nav-item '+(collectionId===c.id?'active':'')} disabled={removeBusy} onClick={()=>selectCollection(c.id)}><Folder size={17}/><span className="collection-nav-name">{c.name}</span><span>{c.bookIds.length}</span></button>)}
+        {collections.map(c=><button key={c.id} title={c.name} className={'nav-item collection-nav-item '+(collectionId===c.id?'active':'')} disabled={removeBusy} onClick={()=>selectCollection(c.id)}>{c.smart ? <ListFilter size={17} aria-label="Inteligente"/> : <Folder size={17}/>}<span className="collection-nav-name">{c.name}</span><span>{c.bookIds.length}</span></button>)}
         {!collections.length&&<button className="collection-empty-link" disabled={!api||loading||importing||removing||removeBusy} onClick={()=>setCollectionEditor({initialIds:[]})}><Plus size={14}/> Crear colección</button>}
       </nav>
       <button className="nav-item" disabled={!api||importing||loading||removeBusy||!!readingId||!!selectedId||!!journalId||!!collectionEditor||metadataTasks.size>0} onClick={()=>setSettings(true)}>
@@ -301,7 +304,7 @@ export default function App() {
             read={startReading} details={setSelectedId} toggleFavorite={book=>void update(book.id,{favorite:!book.favorite})}
             addBooks={()=>void importFiles()} browse={filter=>navigate('library', filter)} statistics={()=>navigate('statistics')}/>}
       </div> : <section className="content">
-        <div className="welcome"><div><h1>{activeCollection?.name??'Tu biblioteca'}<span>.</span></h1><p>{activeCollection?'Los libros añadidos aquí se guardan en esta colección.':'Organiza tus libros y continúa donde lo dejaste.'}</p></div><button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Plus size={17}/> {importing ? 'Importando…' : 'Añadir libros'}</button></div>
+        <div className="welcome"><div><h1>{activeCollection?.name??'Tu biblioteca'}<span>.</span></h1><p>{activeCollection?.smart ? 'Colección inteligente · Solo aparecerán los libros que cumplan los filtros.' : activeCollection?'Los libros añadidos aquí se guardan en esta colección.':'Organiza tus libros y continúa donde lo dejaste.'}</p></div><button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Plus size={17}/> {importing ? 'Importando…' : 'Añadir libros'}</button></div>
         {notices}
         {!activeCollection && filter==='Todos' && !query && !genre && <MatchReview books={books} copies={copies} details={setSelectedId}/>}
         <div className="stats">
@@ -309,7 +312,7 @@ export default function App() {
           <div className="stat-card"><div className="stat-icon amber"><BookOpen size={18}/></div><div><small>EN PROGRESO</small><strong>{counts.reading}<i> libros</i></strong></div></div>
           <div className="stat-card"><div className="stat-icon green"><Check size={18}/></div><div><small>COMPLETADOS</small><strong>{counts.done}<i> libros</i></strong></div></div>
         </div>
-        <div className="section-head"><div><h2>{activeCollection?'Libros de la colección':'Tu colección'}</h2><p>{visible.length} títulos en esta vista</p></div><div className="collection-tools">{activeCollection&&!removing&&<button className="tool-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}><Settings2 size={16}/> Gestionar</button>}{activeCollection&&!removing&&<button className="tool-btn" disabled={importing||!activeCollection.bookIds.length} onClick={()=>{setRemoveIds([]);setRemoving(true)}}><ListMinus size={16}/> Eliminar de la colección</button>}<div className="tool-btn book-sort">
+        <div className="section-head"><div><h2>{activeCollection?'Libros de la colección':'Tu colección'}</h2><p>{visible.length} {visible.length===1?'título':'títulos'} en esta vista</p></div><div className="collection-tools">{activeCollection&&!removing&&<button className="tool-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}><Settings2 size={16}/> {activeCollection.smart ? 'Editar filtros' : 'Gestionar'}</button>}{activeCollection&&!activeCollection.smart&&!removing&&<button className="tool-btn" disabled={importing||!activeCollection.bookIds.length} onClick={()=>{setRemoveIds([]);setRemoving(true)}}><ListMinus size={16}/> Eliminar de la colección</button>}<div className="tool-btn book-sort">
           <button type="button" className="sort-direction" aria-label={`Invertir orden (${sortDirectionLabel.toLowerCase()})`} title={`${sortDirectionLabel} · pulsa para invertir`} onClick={()=>setBookSort(reverseBookSort)}>{ascendingSort?<ArrowUp size={16} aria-hidden="true"/>:<ArrowDown size={16} aria-hidden="true"/>}</button>
           <select aria-label="Ordenar libros" title="Ordenar libros" value={getBookSortOption(bookSort).value} onChange={event=>setBookSort(parseBookSort(event.target.value))}>{bookSortOptions.map(option=><option value={option.value} key={option.value}>{option.label}</option>)}</select>
         </div><select aria-label="Filtrar por género" className="tool-btn" value={genre} onChange={event=>setGenre(event.target.value)}><option value="">Todos los géneros</option>{genres.map(item=><option key={item}>{item}</option>)}</select><div className="view-toggle"><button title="Cuadrícula" aria-label="Cuadrícula" className={view === 'grid' ? 'chosen' : ''} onClick={() => setView('grid')}><LayoutGrid size={16}/></button><button title="Lista" aria-label="Lista" className={view === 'list' ? 'chosen' : ''} onClick={() => setView('list')}><List size={16}/></button></div></div></div>
@@ -321,7 +324,7 @@ export default function App() {
           <div className="book-info"><div className="book-title" title={book.title}>{book.title}</div><div className="book-author">{book.author}</div><div className="book-meta"><span className={'status '+(book.status === 'Leído' ? 'done' : book.status === 'En lectura' ? 'reading' : '')}>{book.status}</span><span>{book.format.toUpperCase()}</span></div>{book.progress > 0 && <div className="progress" title={book.progress + '%'}><span style={{width: book.progress+'%'}}/></div>}<div className="book-card-actions">{removing?<button className="read-card" aria-pressed={removeIds.includes(book.id)} disabled={removeBusy} onClick={()=>toggleRemove(book.id)}>{removeIds.includes(book.id)?<CheckSquare size={14}/>:<Square size={14}/>} {removeIds.includes(book.id)?'Seleccionado':'Seleccionar'}</button>:<button className="read-card" onClick={()=>startReading(book)}><BookOpen size={14}/> {book.location ? 'Continuar lectura' : 'Leer'}</button>}{!removing&&<button className={'card-journal'+(book.journal?' has-journal':'')} title={book.journal?.rating?formatBookRating(book.journal.rating)+'/5 · Valoración y reseña':'Valoración y reseña'} aria-label={'Valorar y reseñar '+book.title} disabled={importing||journalPending||!api} onClick={()=>setJournalId(book.id)}><Star size={16} fill={book.journal?.rating?'currentColor':'none'}/>{book.journal?.rating&&<span>{formatBookRating(book.journal.rating)}/5</span>}</button>}</div></div>
           {!removing&&<><button className={'card-favorite ' + (book.favorite ? 'is-favorite' : '')} aria-label={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'} onClick={()=>void update(book.id,{favorite:!book.favorite})}><Heart size={16} fill={book.favorite ? 'currentColor':'none'}/></button>
           <button className="more-btn" title="Detalles" aria-label="Detalles" disabled={importing} onClick={() => setSelectedId(book.id)}><MoreHorizontal size={17}/></button></>}
-        </article>)}</div> : <div className="empty"><BookMarked size={38}/><h3>{activeCollection&&!activeCollection.bookIds.length?'Esta colección está vacía':books.length ? 'No hay libros que coincidan' : 'Tu biblioteca está vacía'}</h3><p>{activeCollection&&!activeCollection.bookIds.length?'Añade los libros que quieras agrupar.':books.length ? 'Prueba otra búsqueda o cambia el filtro.' : 'Importa tus archivos EPUB, PDF o CBR para empezar a leer.'}</p>{activeCollection&&!activeCollection.bookIds.length&&<button className="primary-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}><Plus size={16}/> Añadir a la colección</button>}{!books.length&&!activeCollection && <button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Upload size={16}/> Importar libros</button>}</div>}
+        </article>)}</div> : <div className="empty"><BookMarked size={38}/><h3>{activeCollection&&!activeCollection.bookIds.length?'Esta colección está vacía':books.length ? 'No hay libros que coincidan' : 'Tu biblioteca está vacía'}</h3><p>{activeCollection?.smart&&!activeCollection.bookIds.length?'Prueba otros filtros o importa libros que cumplan los requisitos.':activeCollection&&!activeCollection.bookIds.length?'Añade los libros que quieras agrupar.':books.length ? 'Prueba otra búsqueda o cambia el filtro.' : 'Importa tus archivos EPUB, PDF, CBR o CBZ para empezar a leer.'}</p>{activeCollection&&!activeCollection.bookIds.length&&<button className="primary-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}>{activeCollection.smart ? <><ListFilter size={16}/> Revisar filtros</> : <><Plus size={16}/> Añadir a la colección</>}</button>}{!books.length&&!activeCollection && <button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Upload size={16}/> Importar libros</button>}</div>}
       </section>}
       </>}
     </main>

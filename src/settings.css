@@ -1,5 +1,6 @@
 .settings-dialog {
-  width: min(600px, calc(100vw - 40px));
+  width: min(736px, calc(100vw - 40px));
+  scrollbar-width: thin;
   max-height: calc(100vh - 40px);
   padding: 0;
   color: var(--text);
@@ -20,7 +21,7 @@
 .settings-close, .settings-tabs button { background: none; border: 0; color: var(--control-text) }
 .settings-close { padding: 6px; border-radius: 7px; display: grid; margin-right: -6px }
 .settings-close:hover { background: var(--hover); color: var(--title) }
-.settings-tabs { gap: 24px; margin-top: 14px; border-bottom: 1px solid var(--line) }
+.settings-tabs { gap: 8px; justify-content: space-between; margin-top: 14px; border-bottom: 1px solid var(--line) }
 .settings-tabs button {
   gap: 8px;
   padding: 12px 0;
@@ -155,3 +156,109 @@
   .updates-panel { gap: 12px }
   .update-summary { padding: 11px }
 }
+
+.settings-tabs button[aria-selected="true"], .settings-tabs button:hover {color: var(--accent-text)}
+.settings-body .export-options {display: grid; gap: 18px; margin: 18px 0 23px; font-size: 13px}
+.export-formats {display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px}
+.export-formats label {
+  cursor: pointer; display: grid; grid-template-columns: auto 1fr; gap: 5px 9px;
+  padding: 18px; border-radius: 10px; background: var(--field); border: 1px solid var(--control-line);
+}
+.export-formats label:has(:checked) {background: var(--accent-surface); border-color: var(--accent-border)}
+.export-formats small {grid-column: 2; font-size: 12px; color: var(--control-text); line-height: 1.5}
+.export-options input {margin: 0; width: 16px; height: 16px; accent-color: var(--accent)}
+.export-separator, .export-private {display: flex; gap: 10px; align-items: center}
+.export-private {cursor: pointer}
+.export-separator select {padding: 8px; color: var(--text); background: var(--field); border: 1px solid var(--control-line); border-radius: 7px}
+
+/* Saved themes share the original appearance gallery; only user themes expose edit actions. */
+.theme-row, .theme-editor-actions, .custom-theme, .custom-theme label, .theme-back, .theme-swatches > div {
+  display: flex; align-items: center; gap: 9px;
+}
+.theme-row {justify-content: space-between; font-size: 14px}
+.theme-custom-head {margin-top: 21px}
+.theme-row .tool-btn {height: 32px}
+.theme-back, .custom-theme button {
+  background: none; border: 0; color: var(--control-text); padding: 8px; border-radius: 6px; font-size: 12px;
+}
+.theme-back:hover, .custom-theme button:hover {background: var(--hover); color: var(--title)}
+.theme-back {margin-left: -6px; gap: 3px}
+.custom-theme {
+  padding: 7px 10px; margin-top: 9px; gap: 3px; border: 1px solid var(--control-line);
+  background: var(--field); border-radius: 9px;
+}
+.custom-theme:has(:checked) {border-color: var(--accent)}
+.custom-theme label {font-size: 13px; font-weight: 600; cursor: pointer; min-width: 0; flex: 1; overflow-wrap: anywhere}
+.custom-theme button {display: grid; place-items: center}
+.custom-theme input {accent-color: var(--accent); margin: 0 4px; width: 15px; height: 15px}
+.custom-theme .library-preview {width: 84px; height: 46px; flex: none}
+.custom-theme .preview-books {padding: 6px; gap: 4px; grid-template-rows: 7px 1fr}
+.custom-theme .preview-sidebar {padding: 6px 5px}
+.theme-fields, .theme-workspace, .theme-swatches {display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0,1fr))}
+.theme-fields {margin: 16px 0 22px}
+.theme-fields label, .theme-swatches label {font-size: 12px; color: var(--control-text); font-weight: 550; min-width: 0}
+.theme-fields input, .theme-fields select {
+  display: block; width: 100%; background: var(--field); color: var(--text); border: 1px solid var(--control-line);
+  border-radius: 7px; height: 38px; margin-top: 7px; font-size: 13px; padding: 0 10px;
+}
+.theme-workspace {grid-template-columns: .9fr 1.1fr; gap: 20px}
+.theme-swatches {gap: 9px}
+.theme-swatches > div {border: 1px solid var(--line); padding: 9px; background: var(--field); border-radius: 9px}
+.theme-swatches input[type=color] {flex: none; width: 36px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer}
+.theme-swatches input::-webkit-color-swatch-wrapper {padding: 0}
+.theme-swatches input::-webkit-color-swatch {border: 1px solid var(--control-line); border-radius: 7px}
+.theme-swatches label input {
+  display: block; margin: 3px 0 0; padding: 0; color: var(--text); background: transparent;
+  border: none; width: 100%; font: 13px monospace; text-transform: uppercase;
+}
+.theme-swatches label input[aria-invalid=true] {color: var(--danger-text, #fb8293)}
+.theme-editor-actions {justify-content: flex-end; margin-top: 24px}
+.theme-editor-actions button:first-child {margin-right: auto}
+.theme-sample {
+  display: grid; grid-template-columns: 31% 1fr; background: var(--canvas); font-size: 10px;
+  color: var(--text); border-radius: 10px; border: 1px solid var(--line); overflow: hidden;
+}
+.theme-sample > div:first-child {
+  color: var(--sidebar-ink); background: var(--sidebar); font-weight: 750; padding: 14px 8px; border-right: 1px solid var(--line);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px; align-content: start;
+}
+.theme-sample svg {color: var(--accent)}
+.theme-sample i {display: block; border-radius: 3px}
+.theme-sample > div:first-child i {width: 100%; height: 5px; background: var(--line); margin-top: 9px}
+.theme-sample > div:first-child i:first-of-type {height: 16px; background: var(--active); border-left: 2px solid var(--accent); margin-top: 17px}
+.theme-sample > div:nth-child(2) > div:first-child {color: var(--topbar-ink); background: var(--topbar); border-bottom: 1px solid var(--line); padding: 12px 14px}
+.theme-sample strong {color: var(--canvas-ink); display: block; padding: 16px 14px 10px; font-size: 12px}
+.sample-book {
+  display: flex; align-items: center; gap: 10px; padding: 10px; margin: 0 13px 15px;
+  border-radius: 7px; background: var(--panel); border: 1px solid var(--line); font-weight: 650;
+}
+.sample-book i {
+  width: 42px; height: 61px; background: radial-gradient(circle at 62% 27%, #ffebcf 0 12%, transparent 13%),
+    linear-gradient(147deg,#385590 30%,#bb858b 69%,#283e6e 70%); box-shadow: inset 4px 0 #0002;
+}
+.sample-book small {display: block; color: var(--control-text); font-weight: 450; margin: 4px 0 10px}
+.sample-book b {display: inline-block; padding: 3px 10px; border-radius: 4px; color: var(--accent-ink); background: var(--accent)}
+.app-shell[data-custom-theme] .home-grid {
+  --series: var(--accent-text); --feature: var(--panel); --glow: color-mix(in srgb, var(--accent) 38%, var(--panel));
+}
+.app-shell[data-custom-theme] .reading-stats {--series: var(--accent-text); --series-ink: var(--panel)}
+.app-shell[data-custom-theme] .ach-showcase {--halo: color-mix(in srgb, var(--accent) 45%, #17182b)}
+@media (max-height: 740px) {
+  .theme-card .library-preview {height: 58px}
+  .theme-card .preview-books {padding-block: 7px}
+  .theme-card .preview-sidebar {padding-block: 5px}
+  .theme-custom-head {margin-top: 13px}
+  .theme-caption {padding-block: 6px 3px}
+}
+
+.app-shell[data-custom-theme] .sidebar {
+  --title: var(--sidebar-ink); --text: var(--sidebar-ink);
+  --secondary: color-mix(in srgb, var(--sidebar-ink) 82%, var(--sidebar));
+  --muted: color-mix(in srgb, var(--sidebar-ink) 70%, var(--sidebar));
+  --control-text: var(--secondary);
+  --accent-text: color-mix(in srgb, var(--sidebar-ink) 82%, var(--accent));
+  --emphasis: color-mix(in srgb, var(--accent) 18%, var(--sidebar));
+  color: var(--sidebar-ink);
+}
+.app-shell[data-custom-theme] .topbar :is(h1,.breadcrumb,.breadcrumb b) {color: var(--topbar-ink)}
+.app-shell[data-custom-theme] :is(.welcome,.section-head) :is(h1,h2,p) {color: var(--canvas-ink)}

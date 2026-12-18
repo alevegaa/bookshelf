@@ -1,0 +1,34 @@
+.collection-types {display: grid; grid-template-columns: 1fr 1fr; gap: 10px}
+.collection-types button {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 3px 11px;
+  padding: 13px 15px; color: var(--control-text); background: var(--field); text-align: left;
+  border: 1px solid var(--control-line); border-radius: 9px; font-size: 13px; font-weight: 650;
+}
+.collection-types button[aria-pressed="true"] {background: var(--accent-surface); color: var(--accent-text); border-color: var(--accent-border)}
+.collection-types button:hover {border-color: var(--accent)}
+.collection-types svg {grid-row: span 2}
+.collection-types small {font-size: 11px; font-weight: 400}
+.smart-rules {display: grid; gap: 10px; min-width: 0; font-size: 12px}
+.rule-line, .rule-line label, .smart-rules .collection-select-head strong {display: flex; align-items: center; gap: 8px; flex-wrap: wrap}
+.rule-line {justify-content: space-between}
+.smart-rules select, .smart-rules input {
+  min-width: 0; width: 100%; color: var(--text); background: var(--field); border: 1px solid var(--control-line);
+  border-radius: 7px; height: 36px; padding: 0 9px; font-size: 12px;
+}
+.smart-rules select {cursor: pointer}
+.rule-line select {width: auto; font-weight: 600; color: var(--accent-text)}
+.rule-line .tool-btn {font-size: 12px; height: 34px}
+.rule-list {display: grid; gap: 8px; max-height: 178px; overflow-y: auto; scrollbar-width: thin; padding: 2px}
+.rule-row {display: grid; grid-template-columns: 1fr .87fr 1.25fr 32px; align-items: center; gap: 8px}
+.rule-row button {display: grid; place-items: center; width: 32px; height: 32px; border-radius: 7px; border: 0; background: none; color: var(--control-text)}
+.rule-row button:disabled {visibility: hidden}
+.rule-row button:hover {background: var(--hover); color: var(--danger-text, #fb8293)}
+.smart-rules .collection-select-head {margin-top: 6px}
+.collection-modal .smart-preview {align-content: start; max-height: 165px; min-height: 64px; grid-template-columns: minmax(0,1fr)}
+.smart-preview .collection-book-option {cursor: default}
+.smart-preview b {margin-left: auto; background: var(--action); font-size: 10px; padding: 4px 7px; border-radius: 5px}
+@media (max-height: 720px) {
+  .collection-modal:has(.smart-rules) {gap: 11px; padding-block: 18px}
+  .collection-modal .smart-preview {max-height: 89px}
+  .rule-list {max-height: 93px}
+}

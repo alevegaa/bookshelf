@@ -1,3 +1,4 @@
+import { extractCbz } from './cbz'
 import { parentPort, workerData } from 'node:worker_threads'
 import { open, mkdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -6,7 +7,16 @@ import { comicImageMime, MAX_COMIC_BYTES, MAX_COMIC_EXPANDED_BYTES, MAX_COMIC_PA
 
 async function run(){
   const {archive,destination}=workerData as {archive:string;destination:string}
-  if((await stat(archive)).size>MAX_COMIC_BYTES)throw new Error('El CBR supera los 512 MB.')
+  if((await stat(archive)).size>MAX_COMIC_BYTES)throw new Error('El cómic supera los 512 MB.')
+  if (archive.endsWith('.cbz')) {
+    try {
+      parentPort!.postMessage({count:await extractCbz(archive, destination)})
+    } catch (error) {
+      const known = error instanceof Error && /^(El CBZ|Una página|El contenido|Tamaño de página|Este archivo)/.test(error.message)
+      parentPort!.postMessage({error:known ? error.message : 'El archivo CBZ está dañado o usa un formato no compatible.'})
+    }
+    return
+  }
   // File-based extraction avoids holding a whole manga plus its pages in RAM.
   // The RAR library can create only explicit, numbered files under destination.
   const paths=new Map<string,string>()

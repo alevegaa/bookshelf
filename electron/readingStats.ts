@@ -1,3 +1,4 @@
+import { isComic } from './types'
 import { bookGenres } from './genres'
 import type { Book } from './types'
 
@@ -33,7 +34,7 @@ function record(value: unknown): value is Record<string, unknown> {
 export function validPage(key: unknown, book: Book): key is string {
   if (typeof key !== 'string') return false
   if (book.format === 'epub') return /^(0|[1-9]\d{0,7}):[1-9]\d{0,7}$/.test(key)
-  return /^[1-9]\d{0,7}$/.test(key) && (book.format !== 'cbr' || Number(key) <= (book.comicPages || 0))
+  return /^[1-9]\d{0,7}$/.test(key) && (!isComic(book.format) || Number(key) <= (book.comicPages || 0))
 }
 
 export function parseHistory(data: unknown, books: Book[]): ReadingHistory {

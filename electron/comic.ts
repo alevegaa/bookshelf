@@ -33,12 +33,12 @@ export function extractComic(archive:string, destination:string):Promise<number>
       // Wait until the worker has released its file handles before cleanup.
       void worker.terminate().then(()=>error?reject(error):resolve(count!),reject)
     }
-    const timer=setTimeout(()=>finish(new Error('Se agotó el tiempo de extracción del CBR.')),180_000)
+    const timer=setTimeout(()=>finish(new Error('Se agotó el tiempo de extracción del cómic.')),180_000)
     worker.once('message',(message:{count?:number;error?:string})=>{
       if(!Number.isSafeInteger(message.count)||!message.count||message.count<1||message.count>MAX_COMIC_PAGES)finish(new Error(message.error||'No se pudo extraer el cómic.'))
       else finish(undefined,message.count)
     })
-    worker.once('error',()=>finish(new Error('No se pudo extraer el CBR. Comprueba que el archivo no esté dañado.')))
-    worker.once('exit',()=>{if(!done)finish(new Error('La extracción del CBR terminó inesperadamente.'))})
+    worker.once('error',()=>finish(new Error('No se pudo extraer el cómic. Comprueba que el archivo no esté dañado.')))
+    worker.once('exit',()=>{if(!done)finish(new Error('La extracción del cómic terminó inesperadamente.'))})
   })
 }
