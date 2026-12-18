@@ -18,7 +18,7 @@ async function checkReader() {
   const find = selector => document.querySelector(selector)
   async function until(fn, description) {
     for (let i=0; i<160; i++) {
-      const match = fn()
+      const match = await fn()
       if (match) return match
       await wait(50)
     }
@@ -31,6 +31,9 @@ async function checkReader() {
   }
   const action = label => click('button[aria-label="' + label + '"]')
   const page = () => find('.epub-page iframe')?.contentDocument
+  await action('Logros')
+  await until(() => document.querySelectorAll('.ach-card').length === 11, 'achievements')
+  if (find('.ach-toast') || document.querySelectorAll('.ach-mystery').length !== 3) throw new Error('Unexpected unlocks on startup')
   await click('button[title="Todos los libros"]')
   await action('Detalles')
   await until(() => find('select[aria-label="Género"]') && find('select[aria-label="Otros géneros"]'), 'genre selectors')
@@ -100,7 +103,12 @@ async function checkReader() {
   await action('Cerrar ajustes')
   document.dispatchEvent(new KeyboardEvent('keydown', {key:'End'}))
   await until(() => find('.reader-page-jump input')?.value === '5' && find('.comic-strip img[alt="Página 5"]'), 'last page')
+  await until(async () => (await window.bookshelf.listBooks()).some(b => b.format === 'cbr' && b.status === 'Leído'), 'saved final page')
+  if (find('.ach-toast')) throw new Error('Achievement toast interrupted reading')
   await action('Biblioteca')
+  await until(() => find('.ach-toast')?.textContent.includes('Primer capítulo'), 'first book achievement after closing reader')
+  await action('Ver logros · Primer capítulo')
+  await until(() => find('.ach-card.earned')?.textContent.includes('Primer capítulo'), 'unlocked badge')
   return {localVoices:local.length, nativeSpeech, audioEvidence}
 }
 
@@ -111,6 +119,8 @@ async function start() {
   writeFileSync(comic, sampleComic().archive)
   const {books, errors} = await library.import([join(__dirname, 'fixtures/sample.epub'), join(__dirname, 'fixtures/sample.pdf'), comic])
   if (errors.length || books.length !== 3) throw new Error('Check fixtures: ' + errors.join(', '))
+  const repeated = await library.import([join(__dirname, 'fixtures/sample.pdf')])
+  if (repeated.books.length !== 3 || repeated.duplicates.length !== 1) throw new Error('Duplicate import was not prevented')
   for (const book of books) await library.applyMetadata(book.id, {title:book.format.toUpperCase(), author:'BookShelf'}, null)
   app.once('browser-window-created', (_event, win) => {
     win.webContents.once('did-finish-load', async () => {

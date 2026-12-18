@@ -1,3 +1,5 @@
+import { measureAchievements, parseUnlocks, type AchievementSnapshot } from './achievements'
+import { FileIndex } from './duplicates'
 import { constants } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { basename, extname, join, relative, isAbsolute, sep, dirname } from 'node:path'
@@ -19,23 +21,33 @@ const formats = ['epub', 'pdf', 'cbr']
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)
 
 export class Library {
+  private files = new FileIndex()
   private books: Book[] = []
   private collections: Collection[] = []
   private reading = emptyHistory()
+  private achievements = measureAchievements([], this.reading)
   private pending: Promise<unknown> = Promise.resolve()
   private readonly root: string
-  constructor(root: string) { this.root = root }
+  constructor(root: string, private readonly onAchievements?: (state: AchievementSnapshot) => void) { this.root = root }
   private get catalog() { return join(this.root, 'catalog.json') }
   private file(book: Book) { return join(this.root, 'books', book.id + '.' + book.format) }
   private comicDirectory(book:Book){ return join(this.root,'comics',book.id) }
   async init() {
+    await this.loadCatalog()
+    await this.indexBooks()
+  }
+  private async indexBooks() {
+    await this.files.scan(this.books, book => this.file(book))
+    this.achievements = measureAchievements(this.books, this.reading, this.achievements.unlocked, b => this.files.identity(b), true)
+  }
+  private async loadCatalog() {
     await mkdir(join(this.root, 'books'), { recursive: true })
     await mkdir(join(this.root, 'covers'), { recursive: true })
     await mkdir(join(this.root, 'comics'), { recursive: true })
     try {
       const data: unknown = JSON.parse(await readFile(this.catalog, 'utf8'))
       // Read the original array format as well as the new atomic catalog snapshot.
-      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; books?: unknown; collections?: unknown; reading?: unknown }
+      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; books?: unknown; collections?: unknown; reading?: unknown; achievements?: unknown }
       if (!state || (!Array.isArray(data) && state.version !== 2) || !Array.isArray(state.books) || state.books.some(b => !b || !validId(b.id) || !formats.includes(b.format)) || !Array.isArray(state.collections)) {
         throw new Error('El catálogo no es válido')
       }
@@ -57,6 +69,7 @@ export class Library {
       for (const book of state.books) reuseGenreNames(book, names)
       this.reading = parseHistory(state.reading, state.books)
       this.books = state.books as Book[]
+      this.achievements.unlocked = parseUnlocks(state.achievements)
       this.collections = (state.collections as Collection[]).map(c => ({ ...c, bookIds: [...new Set(c.bookIds)].filter(id => known.has(id)) }))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
@@ -99,7 +112,7 @@ export class Library {
         if ((await regular(catalog)).size > 32*1024*1024) throw new Error('Catálogo demasiado grande.')
         await copyFile(catalog,join(staging,'catalog.json'),constants.COPYFILE_EXCL)
         const candidate = new Library(staging)
-        await candidate.init()
+        await candidate.loadCatalog()
         const ids = new Set<string>()
         for (const book of candidate.books) {
           if (ids.has(book.id) || typeof book.title !== 'string' || typeof book.author !== 'string' || typeof book.genre !== 'string' || !statuses.includes(book.status) || typeof book.favorite !== 'boolean' || !Number.isFinite(book.progress) || book.progress < 0 || book.progress > 100) throw new Error('Datos de libro no válidos.')
@@ -120,17 +133,22 @@ export class Library {
             book.comicPages = await extractComic(candidate.file(book),candidate.comicDirectory(book))
           }
         }
+        await candidate.indexBooks()
         await writeFile(candidate.catalog,candidate.serialize())
         await rename(root,previous)
         try { await rename(staging,root) }
         catch(error) { await rename(previous,root); throw error }
         this.books = candidate.books
+        this.files = candidate.files
         this.collections = candidate.collections
         this.reading = candidate.reading
+        this.achievements = candidate.achievements
         return previous
       } finally { await rm(staging,{recursive:true,force:true}).catch(()=>{}) }
     })
   }
+  getAchievements() { return structuredClone(this.achievements) }
+  identicalCopies() { return this.files.copies(this.books) }
   list(): Book[] { return this.books.map(b => ({ ...b })) }
   private find(id: unknown): Book {
     if (!validId(id)) throw new Error('Identificador de libro no válido')
@@ -146,13 +164,14 @@ export class Library {
     this.pending = next.catch(() => {})
     return next
   }
-  private serialize(books = this.books, collections = this.collections, reading = this.reading) {
-    return JSON.stringify({ version: 2, books, collections, reading })
+  private serialize(books = this.books, collections = this.collections, reading = this.reading, achievements = this.achievements.unlocked) {
+    return JSON.stringify({ version: 2, books, collections, reading, achievements })
   }
   private async save(next: Book[], collections = this.collections, reading = this.reading) {
+    const state = measureAchievements(next, reading, this.achievements.unlocked, b => this.files.identity(b))
     const temporary = this.catalog + '.' + randomUUID() + '.tmp'
     try {
-      await writeFile(temporary, this.serialize(next, collections, reading), { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+      await writeFile(temporary, this.serialize(next, collections, reading, state.unlocked), { encoding: 'utf8', flag: 'wx', mode: 0o600 })
       // Preserve the last committed catalog before replacing it.
       const backup = this.catalog + '.previous'
       const backupTemp = backup + '.' + randomUUID() + '.tmp'
@@ -169,6 +188,11 @@ export class Library {
     this.books = next
     this.collections = collections
     this.reading = reading
+    if (JSON.stringify(this.achievements) !== JSON.stringify(state)) {
+      this.achievements = state
+      // An unavailable window must never roll back an already committed import.
+      try { this.onAchievements?.(this.getAchievements()) } catch { /* window closed */ }
+    }
   }
   async getReadingHistory(): Promise<ReadingHistory> {
     await this.waitForWrites()
@@ -268,6 +292,7 @@ export class Library {
       await this.save(this.books.filter(b => b.id !== id),
         this.collections.map(c => ({ ...c, bookIds: c.bookIds.filter(bookId => bookId !== id) })),
         { ...this.reading, byBook })
+      this.files.remove(id)
       const warnings: string[] = []
       for (const [file, description] of [[this.file(book), 'la copia local del libro'], [this.coverFile(book), 'la portada'], [this.coverFile(book) + '.tmp', 'la portada temporal']]) {
         try { await unlink(file) } catch (error) {
@@ -282,6 +307,7 @@ export class Library {
     return this.queue(async () => {
       if(collectionId!==undefined)this.findCollection(collectionId)
       const errors: string[] = []
+      const duplicates: ImportResult['duplicates'] = []
       for (const path of paths) {
         const name = basename(path)
         let destination: string | undefined
@@ -300,6 +326,17 @@ export class Library {
           if (format === 'pdf' ? !prefix.includes(Buffer.from('%PDF-')) : format === 'cbr' ? !isRar(prefix) : !(prefix[0] === 0x50 && prefix[1] === 0x4b)) {
             throw new Error('El contenido no coincide con la extensión')
           }
+          const existing = await this.files.match(path, info.size, format, this.books, item => this.file(item))
+          if (existing) {
+            const collection = this.collections.find(item => item.id === collectionId)
+            const linked = !!collection && !collection.bookIds.includes(existing.id)
+            if (collection && linked) {
+              await this.save(this.books, this.collections.map(item => item.id === collection.id
+                ? {...item, bookIds:[...item.bookIds, existing.id]} : item))
+            }
+            duplicates.push({name, bookId:existing.id, linked})
+            continue
+          }
           const book: Book = {
             id: randomUUID(), title: basename(name, extname(name)), originalTitle: basename(name, extname(name)), author: 'Autor desconocido',
             genre: format==='cbr'?'Cómic y manga':'Sin categoría', format, status: 'Pendiente', progress: 0, favorite: false, addedAt: new Date().toISOString()
@@ -311,13 +348,14 @@ export class Library {
           if(format==='cbr'){comicDir=this.comicDirectory(book);book.comicPages=await extractComic(destination,comicDir)}
           const collections=collectionId===undefined?this.collections:this.collections.map(c=>c.id===collectionId?{...c,bookIds:[...c.bookIds,book.id]}:c)
           await this.save([book, ...this.books],collections)
+          this.files.add(book, copied)
         } catch (error) {
           if (destination) await unlink(destination).catch(() => {})
           if (comicDir) await rm(comicDir,{recursive:true,force:true}).catch(()=>{})
           errors.push(name + ': ' + (error instanceof Error ? error.message : 'No se pudo importar'))
         }
       }
-      return { books: this.list(), collections: this.listCollections(), errors }
+      return { books: this.list(), collections: this.listCollections(), errors, duplicates }
     })
   }
   async readComicPage(id:string,page:number):Promise<ComicPage>{

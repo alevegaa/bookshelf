@@ -41,7 +41,9 @@ function createWindow(trackReading: (win: BrowserWindow) => void) {
 }
 
 async function start() {
-  const library = new Library(join(app.getPath('userData'), 'library'))
+  const library = new Library(join(app.getPath('userData'), 'library'), state => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('achievements:changed', state)
+  })
   await library.init()
   Menu.setApplicationMenu(null)
   // Books are untrusted local documents. Prevent remote HTTP(S) requests from
@@ -73,13 +75,15 @@ async function start() {
   ipcMain.handle('library:book-collections', (event, id: string, collectionIds: string[]) => { assertRenderer(event); return library.setBookCollections(id, collectionIds) })
   ipcMain.handle('library:delete-book', (event, id: string) => { assertRenderer(event); return library.deleteBook(id) })
   ipcMain.handle('library:list', event => { assertRenderer(event); return library.list() })
+  ipcMain.handle('achievements:get', event => { assertRenderer(event); return library.getAchievements() })
+  ipcMain.handle('library:copies', event => { assertRenderer(event); return library.identicalCopies() })
   ipcMain.handle('library:import', async (event,collectionId?:string) => {
     assertRenderer(event)
     const result = await dialog.showOpenDialog(mainWindow!, {
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Libros electrónicos', extensions: ['epub', 'pdf', 'cbr'] }]
     })
-    return result.canceled ? { books: library.list(), collections: library.listCollections(), errors: [] } : library.import(result.filePaths, collectionId)
+    return result.canceled ? { books: library.list(), collections: library.listCollections(), errors: [], duplicates: [] } : library.import(result.filePaths, collectionId)
   })
   ipcMain.handle('library:remove-from-collection',(event,id:string,bookIds:string[])=>{assertRenderer(event);return library.removeFromCollection(id,bookIds)})
   ipcMain.handle('library:comic-page',(event,id:string,page:number)=>{assertRenderer(event);return library.readComicPage(id,page)})

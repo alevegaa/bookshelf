@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { House, ChartColumn, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
-import type { Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft, UpdateStatus } from '../electron/types'
+import { House, ChartColumn, Trophy, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
+import type { Book, BookPatch, BookQuote, ReadingJournal, DuplicateImport, Collection, CollectionDraft, UpdateStatus } from '../electron/types'
 import { formatBookRating } from '../electron/types'
 import { sortBooks, bookSortOptions, parseBookSort, getBookSortOption, reverseBookSort, isAscendingBookSort } from '../electron/librarySort'
 import type { BookSort } from '../electron/librarySort'
+import { ImportNotice, MatchReview } from './Duplicates'
+import { Achievements, AchievementToast } from './achievements/Achievements'
+import { useAchievements } from './achievements/useAchievements'
 import { Home } from './home/Home'
 import { Statistics } from './statistics/Statistics'
 import { Reader } from './reader/Reader'
@@ -19,7 +22,7 @@ import { bookGenres, standardGenres } from '../electron/genres'
 
 const filters = ['Todos', 'En lectura', 'Pendiente', 'Leído', 'Favoritos'] as const
 type Filter = typeof filters[number]
-type Page = 'home' | 'library' | 'statistics'
+type Page = 'home' | 'library' | 'statistics' | 'achievements'
 const metadataTasks = new Set<string>()
 const sortStorageKey='bookshelf.library.sort'
 const loadBookSort=():BookSort=>{try{return parseBookSort(localStorage.getItem(sortStorageKey))}catch{return 'recent'}}
@@ -52,6 +55,8 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string>()
   const [readingId, setReadingId] = useState<string>()
   const [loading, setLoading] = useState(true)
+  const [copies,setCopies] = useState<string[][]>([])
+  const [duplicates,setDuplicates] = useState<DuplicateImport[]>([])
   const [importing, setImporting] = useState(false)
   const [error, setError] = useState('')
   const [metadataBusy,setMetadataBusy]=useState(false)
@@ -61,6 +66,8 @@ export default function App() {
   const selected = books.find(b => b.id === selectedId)
   const reading = books.find(b => b.id === readingId)
   const api = window.bookshelf
+  const awards = useAchievements(api)
+  const showAward = !reading && !selected && !settings && !collectionEditor && !journalBook && !importing && !loading
 
   useEffect(() => {
     if (!api) return
@@ -76,7 +83,9 @@ export default function App() {
   useEffect(() => {
     let active = true
     if (!api) { setLoading(false); return }
-    Promise.all([api.listBooks(),api.listCollections()]).then(([result,groups]) => { if (active) {setBooks(result);setCollections(groups)} }).catch(err => {
+    Promise.all([api.listBooks(), api.listCollections(), api.identicalCopies()]).then(([result,groups,identical]) => {
+      if (active) {setBooks(result);setCollections(groups);setCopies(identical)}
+    }).catch(err => {
       if (active) setError(err instanceof Error ? err.message : 'No se pudo cargar la biblioteca.')
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -113,6 +122,7 @@ export default function App() {
     setError('')
     try {
       const result = await api.importBooks(target)
+      setDuplicates(result.duplicates)
       online.imported(result.books)
       setBooks(result.books)
       setCollections(result.collections)
@@ -178,6 +188,7 @@ export default function App() {
   }
   const navigate = (next: Page, filter: Filter = 'Todos', collection?: string) => {
     cancelRemove()
+    setDuplicates([])
     setPage(next)
     setCollectionId(collection)
     setFilter(filter)
@@ -222,6 +233,7 @@ export default function App() {
   }
 
   const notices = <>
+    {!!duplicates.length && <ImportNotice books={books} duplicates={duplicates} details={setSelectedId} close={()=>setDuplicates([])}/>}
     {api && <MetadataNotice online={online}/>}
     {!api && <p className="library-notice">Esta es la vista previa web. Abre BookShelf con <code>npm run desktop</code> para importar y leer libros.</p>}
     {error && <div className="library-notice error" role="alert"><span>{error}</span><button aria-label="Cerrar aviso" onClick={()=>setError('')}><X size={17}/></button></div>}
@@ -237,6 +249,10 @@ export default function App() {
         <button title="Estadísticas" className={'nav-item' + (page === 'statistics' ? ' active' : '')}
           aria-current={page === 'statistics' ? 'page' : undefined} disabled={loading || importing || removeBusy}
           onClick={() => navigate('statistics')}><ChartColumn size={17}/> Estadísticas</button>
+        <button title="Logros" aria-label="Logros" className={'nav-item' + (page === 'achievements' ? ' active' : '')}
+          aria-current={page === 'achievements' ? 'page' : undefined} disabled={loading || importing || removeBusy}
+          onClick={() => navigate('achievements')}><Trophy size={17}/> Logros
+          {awards.snapshot && <span>{Object.keys(awards.snapshot.unlocked).length}</span>}</button>
       </nav>
       <div className="side-label">BIBLIOTECA</div>
       <nav>
@@ -263,7 +279,8 @@ export default function App() {
       <div className="sidebar-bottom"><div className="storage-icon"><BookOpen size={17}/></div><div><strong>Tu biblioteca</strong><small>Almacenamiento local</small></div><span className="online-dot"/></div>
     </aside>
     <main className="main">
-      {page === 'statistics' ? <Statistics books={books} api={api} editBook={setSelectedId}/> : <>
+      {page === 'achievements' ? <Achievements snapshot={awards.snapshot} error={!api || awards.error}/> :
+        page === 'statistics' ? <Statistics books={books} api={api} editBook={setSelectedId}/> : <>
       <header className={'topbar' + (home ? ' home-topbar' : '')}>
         {home ? <h1>Inicio</h1> : <div className="breadcrumb">Mi biblioteca <span>/</span> <b>{activeCollection?.name??filter}</b></div>}
         <div className="top-actions">
@@ -286,6 +303,7 @@ export default function App() {
       </div> : <section className="content">
         <div className="welcome"><div><h1>{activeCollection?.name??'Tu biblioteca'}<span>.</span></h1><p>{activeCollection?'Los libros añadidos aquí se guardan en esta colección.':'Organiza tus libros y continúa donde lo dejaste.'}</p></div><button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Plus size={17}/> {importing ? 'Importando…' : 'Añadir libros'}</button></div>
         {notices}
+        {!activeCollection && filter==='Todos' && !query && !genre && <MatchReview books={books} copies={copies} details={setSelectedId}/>}
         <div className="stats">
           <div className="stat-card"><div className="stat-icon blue"><Library size={18}/></div><div><small>EN TU BIBLIOTECA</small><strong>{counts.all}<i> libros</i></strong></div></div>
           <div className="stat-card"><div className="stat-icon amber"><BookOpen size={18}/></div><div><small>EN PROGRESO</small><strong>{counts.reading}<i> libros</i></strong></div></div>
@@ -307,6 +325,8 @@ export default function App() {
       </section>}
       </>}
     </main>
+    {showAward && awards.notification && <AchievementToast key={awards.notification.id} item={awards.notification}
+      dismiss={awards.dismiss} open={() => navigate('achievements')}/>}
     {settings&&api&&<SettingsDialog api={api} online={online} updates={updates} appearance={appearance} close={()=>setSettings(false)}/>}
     {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
     {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={async patch=>{if(api)replaceBook(await api.updateBook(selected.id,patch))}} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
