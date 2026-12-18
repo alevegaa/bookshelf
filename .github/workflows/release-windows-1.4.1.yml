@@ -1,0 +1,55 @@
+name: Publish Windows 1.4.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-windows-1.4.1.yml']
+
+# Promote the exact Windows installer tested in PR #9 (run 50208015231).
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: 6d3d9ae82292d1831b51a54d630f5dc51a6fcfda
+      INSTALLER: BookShelf.Setup.1.4.1.exe
+    steps:
+      - name: Verify the tested archive and the installer checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = "39a1195e718ef4d0db0b7d0c3a3c41f8202dc833"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17187159930/zip" -o tested.zip
+          echo 'e5667760e5e13c83a86518092e6941c41860723c2c8966b49b4867e6db1d4a79  tested.zip' | sha256sum --check
+          unzip -p tested.zip 'BookShelf Setup 1.4.1.exe' > "$INSTALLER"
+          expected=$(unzip -p tested.zip SHA256.txt | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  $INSTALLER" > SHA256.txt
+          sha256sum --check SHA256.txt
+          cat SHA256.txt
+      - name: Publish stable Windows release
+        shell: bash
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Novedades de BookShelf 1.4.1
+
+          - **Fichas de libros.** Busca portadas, sinopsis, autores, editoriales, ISBN, géneros, fechas y páginas en Open Library. Puedes comparar ediciones y corregir los datos en **Detalles del libro**. Para completar las fichas al importar, activa la opción en **Configuración → Metadatos**.
+          - **Géneros.** Elige un género principal y añade otros desde los desplegables. Puedes crear categorías propias. La biblioteca y las estadísticas agrupan variantes como «misterio» y «Misterio».
+          - **EPUB.** Escucha el libro desde la página actual o lee una selección en voz alta. Elige una voz local y la velocidad. Los subrayados se mantienen sobre el texto al cambiar de tamaño y de capítulo.
+          - **Diccionario.** Selecciona una palabra en un EPUB y pulsa **Diccionario → Consultar** para ver sus definiciones en español.
+          - **Manga y cómic.** En **Ajustes de lectura → Vista de página** puedes elegir desplazamiento vertical continuo, una página o doble página. Las vistas paginadas admiten lectura de derecha a izquierda.
+          - **Modo concentración.** Pulsa **F** para ocultar los controles en EPUB, PDF y CBR, **F11** para la pantalla completa y **Esc** para volver.
+
+          La narración usa las voces del equipo. Las consultas en línea envían el ISBN o el título y el autor disponible a Open Library, y la palabra que decides consultar a Wikcionario. Los archivos de tus libros permanecen en el equipo.
+
+          ## Actualización para Windows de 64 bits
+
+          En BookShelf abre **Configuración → Actualizaciones → Buscar actualizaciones**. También puedes descargar **BookShelf.Setup.1.4.1.exe** y elegir conservar tus datos. El instalador sigue sin firma digital, por lo que Windows puede mostrar un aviso de editor desconocido.
+          NOTES
+          gh release create v1.4.1 "$INSTALLER" SHA256.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" --title "BookShelf 1.4.1" --notes-file notes.md --latest
