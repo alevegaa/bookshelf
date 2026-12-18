@@ -9,7 +9,7 @@ import type { ControlsRef, ReaderSettings, SavePosition, SearchHit, TextSelectio
 
 interface Props extends ReaderPageUi {
   book:Book;data:ArrayBuffer;settings:ReaderSettings;tocOpen:boolean;controls:ControlsRef;onPosition:SavePosition
-  annotations:Annotation[];onSelection:(selection:TextSelection)=>void;onEscape:()=>void
+  annotations:Annotation[];onSelection:(selection:TextSelection)=>void;onEscape:()=>void;onFocus:(fullscreen:boolean)=>void
 }
 const palette:Record<Theme,{background:string;color:string}>={light:{background:'#ffffff',color:'#20262c'},sepia:{background:'#f5ead5',color:'#372c20'},dark:{background:'#20252d',color:'#e5e2dc'}}
 const fonts={original:'',serif:'Georgia, "Times New Roman", serif',sans:'Segoe UI, Arial, sans-serif',mono:'Consolas, monospace'}
@@ -28,6 +28,8 @@ function applyStyle(contents:Contents,settings:ReaderSettings){
     doc.head?.appendChild(node)
   }
   const css=`
+    ${Object.entries(highlightColors).map(([name, color]) =>
+      '::highlight(bookshelf-' + name + ') { background-color: ' + color + '77; }').join('\n')}
     html, html body {background-color:${colors.background} !important;color:${colors.color} !important;}
     html body :is(p,h1,h2,h3,h4,h5,h6,li,span,blockquote,div,td,th,pre,dl,dt,dd,em,strong,small) {color:${colors.color} !important;}
     html body {font-size:${settings.epubScale}% !important;}
@@ -45,6 +47,59 @@ function applyStyle(contents:Contents,settings:ReaderSettings){
     }
   }
 }
+// Paint live ranges in the iframe. Their positions track reflow, font loads
+// and panel resizing without changing the DOM that persisted CFIs reference.
+function applyMarks(contents: Contents, marks: Annotation[]) {
+  const view = contents.document?.defaultView
+  if (!view) return
+  const colors = new Map<string, Highlight>()
+  for (const mark of marks) {
+    if (mark.location.kind !== 'epub' || mark.kind === 'bookmark' || !mark.text) continue
+    const {cfi} = mark.location
+    if (!cfi.startsWith('epubcfi(' + contents.cfiBase + '!')) continue
+    try {
+      const color = mark.color || 'yellow'
+      const group = colors.get(color) ?? new view.Highlight()
+      group.add(contents.range(cfi))
+      colors.set(color, group)
+    } catch { /* An old CFI may no longer resolve in this edition. */ }
+  }
+  for (const name of Object.keys(highlightColors)) {
+    const group = colors.get(name)
+    if (group) view.CSS.highlights.set('bookshelf-' + name, group)
+    else view.CSS.highlights.delete('bookshelf-' + name)
+  }
+}
+
+// Use the CFIs that epub.js has actually paginated, rather than restarting
+// a whole chapter each time the reader advances to the next screen.
+function pageText(rendition: Rendition, location: EpubLocation) {
+  const start = rendition.getRange(location.start.cfi)
+  const end = rendition.getRange(location.end.cfi)
+  if (!start || !end) return ''
+  const range = start.cloneRange()
+  const doc = start.startContainer.ownerDocument
+  if (doc && doc === end.endContainer.ownerDocument) {
+    if (location.start.displayed.page === 1 && location.end.displayed.page === location.end.displayed.total) {
+      range.selectNodeContents(doc.body)
+    } else range.setEnd(end.endContainer, end.endOffset)
+    return readableText(range)
+  }
+  const last = end.cloneRange()
+  const other = end.endContainer.ownerDocument
+  if (!doc || !other) return ''
+  range.setEnd(doc.body, doc.body.childNodes.length)
+  last.setStart(other.body, 0)
+  return readableText(range) + ' ' + readableText(last)
+}
+
+function readableText(range: Range) {
+  const fragment = range.cloneContents()
+  fragment.querySelectorAll('script,style,noscript,svg,[hidden],[aria-hidden="true"]').forEach(node => node.remove())
+  fragment.querySelectorAll('p,br,li,h1,h2,h3,h4,h5,h6,div,blockquote,tr').forEach(node => node.after(' '))
+  return fragment.textContent?.trim() ?? ''
+}
+
 async function searchEpub(data:ArrayBuffer,query:string,signal:AbortSignal):Promise<SearchHit[]>{
   const publication=ePub({replacements:'blobUrl'})
   const result:SearchHit[]=[]
@@ -65,7 +120,7 @@ async function searchEpub(data:ArrayBuffer,query:string,signal:AbortSignal):Prom
     return result
   }finally{if(timer)clearTimeout(timer);try{publication.destroy()}catch{/* unreadable archive */}}
 }
-export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annotations,onSelection,onEscape,progress,progressVisible,onActivity,onPageInfo,onPages}:Props){
+export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annotations,onSelection,onEscape,onFocus,progress,progressVisible,onActivity,onPageInfo,onPages}:Props){
   const host=useRef<HTMLDivElement>(null)
   const surface=useRef<HTMLDivElement>(null)
   const activity=useRef(onActivity);activity.current=onActivity
@@ -74,9 +129,9 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
   const prefs=useRef(settings);prefs.current=settings
   const save=useRef(onPosition);save.current=onPosition
   const selection=useRef(onSelection);selection.current=onSelection
+  const focus=useRef(onFocus);focus.current=onFocus
   const escape=useRef(onEscape);escape.current=onEscape
   const marksRef=useRef(annotations);marksRef.current=annotations
-  const renderedMarks=useRef(new Map<string,string>())
   const initialLocation=useRef(book.location?.kind==='epub'?book.location.cfi:undefined)
   const latestRef=useRef<EpubLocation>()
   const [items,setItems]=useState<ReturnType<typeof flatten>>([])
@@ -90,15 +145,6 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
   const reflowTimer=useRef<ReturnType<typeof setTimeout>>()
   const cancelReflow=()=>{clearTimeout(reflowTimer.current);reflowTimer.current=undefined;layoutAnchor.current=undefined}
 
-  const applyMarks=(rendition:Rendition)=>{
-    const desired=new Map<string,string>()
-    for(const mark of marksRef.current){
-      if(mark.location.kind!=='epub'||mark.kind==='bookmark'||!mark.text)continue
-      desired.set(mark.location.cfi,highlightColors[mark.color||'yellow'])
-    }
-    for(const [cfi,color] of renderedMarks.current){if(desired.get(cfi)!==color){try{rendition.annotations.remove(cfi,'highlight')}catch{/* not rendered */}renderedMarks.current.delete(cfi)}}
-    for(const [cfi,color] of desired){if(renderedMarks.current.has(cfi))continue;try{rendition.annotations.highlight(cfi,{},undefined,'bookshelf-highlight',{fill:color,'fill-opacity':'0.35','mix-blend-mode':'multiply'});renderedMarks.current.set(cfi,color)}catch{/* invalid marker */}}
-  }
   const updateIndex=(location:EpubLocation)=>{
     if(!location?.start?.href)return
     const entries=itemsRef.current
@@ -151,7 +197,16 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
     const go=async(target:string)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;try{await rendition.display(target)}catch(err){fail(err)}finally{busy.current=false}}
     const gestures={surface:()=>surface.current,paper:()=>host.current?.getBoundingClientRect()||null,activity:()=>activity.current(),turn:(direction:-1|1)=>void turn(direction)}
     const detach=surface.current?attachPageGestures(surface.current,gestures):()=>{}
-    controls.current={next:direction=>void turn(direction),jump:location=>{if(location.kind==='epub')void go(location.cfi)},search:(query,signal)=>searchEpub(data,query,signal)}
+    controls.current={
+      pageKey: () => latestRef.current?.start.cfi,
+      readPage: () => {
+        const location = latestRef.current
+        if (!rendition || !location?.end?.cfi || busy.current) return
+        try {
+          return {key:location.start.cfi, text:pageText(rendition,location), atEnd:!!location.atEnd}
+        } catch { return }
+      },
+      next:direction=>void turn(direction),jump:location=>{if(location.kind==='epub')void go(location.cfi)},search:(query,signal)=>searchEpub(data,query,signal)}
     const resize=new ResizeObserver(()=>{if(rendition&&latestRef.current&&!busy.current&&element.clientWidth>0&&element.clientHeight>0)rendition.resize(element.clientWidth,element.clientHeight)})
     resize.observe(element)
     async function open(){
@@ -170,9 +225,14 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
         layoutPrefs.current=prefs.current
         rendition.hooks.content.register((contents:Contents)=>{
           applyStyle(contents,prefs.current)
+          applyMarks(contents,marksRef.current)
           attachPageGestures(contents.document,{...gestures,frame:()=>contents.window.frameElement})
           contents.document.addEventListener('keydown',(event:KeyboardEvent)=>{
             if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();void turn(event.key==='ArrowLeft'?-1:1)}
+            if(event.key==='F11'||(!event.ctrlKey&&!event.altKey&&!event.metaKey&&event.key.toLowerCase()==='f')){
+              event.preventDefault()
+              if (!event.repeat) focus.current(event.key==='F11')
+            }
             if(event.key==='Escape'){event.preventDefault();escape.current()}
           })
         })
@@ -182,7 +242,6 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
           if(selectedText){selection.current({location:{kind:'epub',cfi},text:selectedText.slice(0,4000)});selected?.removeAllRanges()}
         })
         rendition.on('relocated',progress);rendition.on('displayError',fail)
-        renderedMarks.current.clear();applyMarks(rendition)
         try{await rendition.display(initialLocation.current)}catch(err){if(!initialLocation.current)throw err;await rendition.display()}
         if(disposed)return
         setReady(true)
@@ -191,7 +250,7 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
       }catch(err){fail(err)}
     }
     void open()
-    return()=>{disposed=true;detach();cancelReflow();if(timer)clearTimeout(timer);resize.disconnect();controls.current={...emptyControls};renditionRef.current=null;renderedMarks.current.clear();latestRef.current=undefined;try{publication.destroy()}catch{/* incomplete archive */}element.replaceChildren()}
+    return()=>{disposed=true;detach();cancelReflow();if(timer)clearTimeout(timer);resize.disconnect();controls.current={...emptyControls};renditionRef.current=null;latestRef.current=undefined;try{publication.destroy()}catch{/* incomplete archive */}element.replaceChildren()}
   },[data,controls,onPages])
   useLayoutEffect(()=>{
     const rendition=renditionRef.current
@@ -222,7 +281,11 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
       }
     },220)
   },[settings.font,settings.epubScale,settings.lineHeight,settings.spread,ready])
-  useEffect(()=>{if(renditionRef.current&&ready)applyMarks(renditionRef.current)},[annotations,ready])
+  useEffect(() => {
+    if (!ready || !renditionRef.current) return
+    const views = renditionRef.current.getContents() as unknown as Contents[]
+    if (Array.isArray(views)) views.forEach(view => applyMarks(view, annotations))
+  }, [annotations, ready])
   const goto=(href:string)=>{
     const rendition=renditionRef.current
     if(!rendition||busy.current)return

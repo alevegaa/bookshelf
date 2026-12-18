@@ -3,6 +3,7 @@ import { BookOpen, Check, Globe2, ImagePlus, RefreshCw, Save, Trash2, X } from '
 import type { Book, BookPatch, Status, Collection } from '../electron/types'
 import { isbn, otherGenres, validPublication } from '../electron/metadata'
 import { localDay, validDay } from '../electron/readingStats'
+import { GenrePicker } from './GenrePicker'
 import { BookCover } from './BookCover'
 import { MetadataFinder, PreviewCover } from './MetadataFinder'
 import './metadata.css'
@@ -27,7 +28,6 @@ export function BookDetails({book, update, read, close, refresh, chooseCover, bu
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [draft, setDraft] = useState<BookPatch>({})
-  const [extra, setExtra] = useState<string>()
   const [finding, setFinding] = useState(false)
   const assigned = collections.filter(c => c.bookIds.includes(book.id)).map(c => c.id)
   const locked = busy || mutating
@@ -62,15 +62,13 @@ export function BookDetails({book, update, read, close, refresh, chooseCover, bu
   const save = async () => {
     const patch = { ...draft }
     if (status !== 'Leído') delete patch.finishedOn
-    if (extra !== undefined) patch.additionalGenres = otherGenres(genre, extra.split(','))
     if (patch.genre !== undefined && !patch.genre.trim()) patch.genre = 'Sin categoría'
     if (Object.keys(patch).length) await update(patch)
     setDraft({})
-    setExtra(undefined)
     setMessage('Cambios guardados')
   }
   const exit = () => { if (!locked) { if (finding) setFinding(false); else close() } }
-  const dirty = Object.keys(draft).length > 0 || extra !== undefined
+  const dirty = Object.keys(draft).length > 0
 
   return <dialog ref={dialog} className="book-editor" aria-labelledby="book-editor-heading"
     onCancel={e => {e.preventDefault();exit()}} onClick={e => {if (e.target === e.currentTarget) exit()}}>
@@ -104,11 +102,9 @@ export function BookDetails({book, update, read, close, refresh, chooseCover, bu
           <button autoFocus aria-label="Cerrar" onClick={exit} disabled={locked}><X size={20}/></button>
         </header>
         {finding ? <MetadataFinder book={{...current,
-          additionalGenres: extra === undefined ? current.additionalGenres : otherGenres(genre, extra.split(',')),
           coverSource: draft.metadataCover ? 'custom' : current.coverSource}}
           close={() => setFinding(false)} apply={values => {
             edit(values)
-            if (values.additionalGenres) setExtra(values.additionalGenres.join(', '))
             setFinding(false)
             setMessage('Revisa la selección y guarda los cambios.')
           }}/> : <>
@@ -124,11 +120,7 @@ export function BookDetails({book, update, read, close, refresh, chooseCover, bu
                 onChange={e => edit({publicationDate:e.target.value})}/></label>
               <label>Número de páginas<input type="number" min={1} max={999999} step={1} value={pageCount ?? ''}
                 onChange={e => edit({pageCount:e.target.value ? Number(e.target.value) : null})}/></label>
-              <label>Género<input list="known-genres" value={genre} maxLength={80}
-                onChange={e => edit({genre:e.target.value})}/></label>
-              <datalist id="known-genres">{genres.map(g => <option key={g} value={g}/>)}</datalist>
-              <label>Otros géneros<input value={extra ?? current.additionalGenres?.join(', ') ?? ''} maxLength={810} placeholder="Separados por comas"
-                onChange={e => {setExtra(e.target.value); setMessage('')}}/></label>
+              <GenrePicker genres={genres} primary={genre} extra={otherGenres(genre, current.additionalGenres)} edit={edit}/>
               <label className="wide">Sinopsis<textarea aria-label="Sinopsis" rows={4} maxLength={8000} value={current.synopsis ?? ''}
                 placeholder="Escribe una sinopsis o búscala en Open Library." onChange={e => edit({synopsis:e.target.value})}/></label>
               <label>Estado<select aria-label="Estado" value={status} onChange={e => edit({status:e.target.value as Status})}>

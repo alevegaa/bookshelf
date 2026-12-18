@@ -2,7 +2,7 @@ export const standardGenres = [
   'Sin categoría', 'Aventura', 'Biografía y memorias', 'Ciencia ficción', 'Ciencia y tecnología',
   'Clásicos', 'Cómic y manga', 'Desarrollo personal', 'Distopía', 'Drama', 'Educación',
   'Ensayo', 'Fantasía', 'Filosofía', 'Historia', 'Humor', 'Infantil y juvenil', 'Literatura contemporánea',
-  'Misterio y suspense', 'Negocios y economía', 'Novela histórica', 'Oposiciones', 'Poesía', 'Policíaca y crimen',
+  'Misterio', 'Misterio y suspense', 'Negocios y economía', 'Novela histórica', 'Oposiciones', 'Poesía', 'Policíaca y crimen',
   'Psicología', 'Religión y espiritualidad', 'Romance', 'Salud y bienestar', 'Terror', 'Viajes', 'Otros'
 ] as const
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
@@ -31,8 +31,45 @@ export function detectGenre(subjects: string[] = []): string | undefined {
   }
 }
 
-export function bookGenres(book: {genre: string; additionalGenres?: string[]}) {
-  return [book.genre, ...(book.additionalGenres ?? [])]
+const standardNames = new Map(standardGenres.map(name => [normalize(name), name]))
+type Genres = {genre: string; additionalGenres?: string[]}
+
+// Only match complete names here. Subject detection also uses partial matches,
+// which would turn a custom name such as "Misterio canario" into a different genre.
+export function genreName(input: string) {
+  const name = input.normalize('NFC').trim().replace(/\s+/g, ' ')
+  return standardNames.get(normalize(name)) ?? (name.charAt(0).toLocaleUpperCase('es') + name.slice(1))
+}
+
+export function genreKey(name: string) {
+  return genreName(name).toLocaleLowerCase('es')
+}
+
+export function bookGenres(book: Genres) {
+  const distinct = new Map<string, string>()
+  for (const raw of [book.genre, ...(book.additionalGenres ?? [])]) {
+    const name = genreName(raw)
+    const key = name.toLocaleLowerCase('es')
+    if (name && !distinct.has(key)) distinct.set(key, name)
+  }
+  return [...distinct.values()]
+}
+
+export function genreCatalog(books: Genres[]) {
+  const names = new Map<string, string>()
+  for (const book of books) {
+    for (const name of bookGenres(book)) {
+      const key = genreKey(name)
+      if (!names.has(key)) names.set(key, name)
+    }
+  }
+  return names
+}
+
+export function reuseGenreNames(book: Genres, catalog: Map<string, string>) {
+  const resolveName = (name: string) => catalog.get(genreKey(name)) ?? genreName(name)
+  book.genre = resolveName(book.genre) || 'Sin categoría'
+  if (book.additionalGenres) book.additionalGenres = book.additionalGenres.map(resolveName)
 }
 
 export function detectGenres(subjects: string[]) {

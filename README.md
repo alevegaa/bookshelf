@@ -18,7 +18,17 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
-## Metadatos de los libros en la versión 1.4.0
+## Lectura y géneros en la versión 1.4.1
+
+En **Detalles del libro** elige el género principal y añade otros desde los desplegables. Con **Crear género** puedes añadir una categoría propia. La biblioteca y las estadísticas agrupan nombres que solo difieren en mayúsculas o espacios, como «misterio» y «Misterio». Al abrir tu catálogo también se unifican los nombres antiguos.
+
+- **EPUB y PDF.** Selecciona un fragmento para subrayarlo en amarillo, verde, azul o rosa y escribir una nota. La lupa busca palabras o frases en todo el libro. Los PDF escaneados necesitan una capa de texto para estas funciones.
+- **Voz en EPUB.** Pulsa el altavoz, elige una voz local y la velocidad y pulsa **Leer desde esta página**. La narración avanza por el libro y admite pausa, reanudación y parada. También puedes seleccionar un fragmento y pulsar **Leer selección**. Si faltan voces, instala una desde los ajustes de voz de Windows y reinicia BookShelf.
+- **Diccionario en EPUB.** Selecciona una palabra y pulsa **Diccionario**, o escríbela en el panel. Al pulsar **Consultar**, se envía la palabra a [Wikcionario](https://es.wiktionary.org/) para buscar definiciones en español. Requiere conexión. Las definiciones se muestran como texto y se guardan en memoria durante la sesión. Cada resultado enlaza la entrada original de los colaboradores de Wikcionario, con licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- **Manga y cómic CBR.** En **Ajustes de lectura → Vista de página**, elige una página, doble página o desplazamiento vertical continuo. En las vistas paginadas puedes cambiar el sentido de lectura. En vertical usa la rueda, las flechas de arriba y abajo o las teclas de avance y retroceso de página. El zoom ajusta el ancho y la aplicación recuerda la página al cerrar.
+- **Todos los formatos.** Marca la página con el icono de marcador y vuelve a ella desde **Marcadores y notas**. Pulsa **F** para leer en modo concentración dentro de la ventana o **F11** para usar la pantalla completa. Vuelve con **Esc**.
+
+## Metadatos de los libros
 
 BookShelf lee primero los datos del archivo. En **Configuración → Metadatos**, activa **Completar metadatos al importar** para buscar datos que falten en [Open Library](https://openlibrary.org/). También puedes activarlo cuando importes libros por primera vez. Para los títulos que ya tienes, pulsa **Consultar** en esa misma pestaña. Se consultan en grupos de hasta diez.
 
@@ -111,6 +121,8 @@ Pulsa **Añadir libros**, selecciona un EPUB o PDF sin DRM o un CBR y abre su po
 npm test
 npm run build
 ```
+
+Tras compilar, puedes probar los lectores en un perfil temporal con `npm run test:reader`. Este paso utiliza Python 3 para generar un EPUB y un PDF de ejemplo.
 
 Para generar un PDF de prueba de 420 MiB sin guardar archivos binarios en Git: `python tests/make-fixtures.py --large`.
 

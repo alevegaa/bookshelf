@@ -4,7 +4,7 @@ import { basename, extname, join, relative, isAbsolute, sep, dirname } from 'nod
 import { cp, copyFile, lstat, realpath, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
 import type { Annotation, Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft, ComicPage, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
 import { journalLimits, emptyJournal, isBookRating } from './types'
-import { detectGenres } from './genres'
+import { detectGenres, genreCatalog, reuseGenreNames } from './genres'
 import { editMetadata, fillMetadata, findISBN, sanitizeMetadata } from './metadata'
 import type { MetadataResult } from './types'
 import { comicImageMime, extractComic, isRar, MAX_COMIC_BYTES, MAX_COMIC_PAGE_BYTES } from './comic'
@@ -53,6 +53,8 @@ export class Library {
           delete book.lastReadAt
         }
       }
+      const names = genreCatalog(state.books)
+      for (const book of state.books) reuseGenreNames(book, names)
       this.reading = parseHistory(state.reading, state.books)
       this.books = state.books as Book[]
       this.collections = (state.collections as Collection[]).map(c => ({ ...c, bookIds: [...new Set(c.bookIds)].filter(id => known.has(id)) }))
@@ -447,6 +449,7 @@ export class Library {
       if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Datos no válidos')
       const book = { ...original }
       editMetadata(book, patch)
+      if (patch.genre !== undefined || patch.additionalGenres !== undefined) reuseGenreNames(book, genreCatalog(this.books))
       if (typeof patch.favorite === 'boolean') book.favorite = patch.favorite
       if (typeof patch.progress === 'number' && Number.isFinite(patch.progress)) {
         book.progress = Math.max(0, Math.min(100, Math.round(patch.progress)))

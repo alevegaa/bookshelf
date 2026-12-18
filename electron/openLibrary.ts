@@ -1,3 +1,4 @@
+import { readBytes, userAgent } from './http'
 import type { Book, MetadataMatch, MetadataQuery, MetadataResult } from './types'
 import { asISBN13, bestMatch, bookQuery, cleanText, description, findISBN, isbn, publicationDate } from './metadata'
 import { detectGenres } from './genres'
@@ -45,26 +46,6 @@ function parseSources(response: RecordData, code?: string) {
   return sources
 }
 
-async function readBytes(response: Response, max: number) {
-  if (!response.body || Number(response.headers.get('content-length')) > max) {
-    await response.body?.cancel()
-    throw new Error(unavailable)
-  }
-  const reader = response.body.getReader()
-  const buffers: Uint8Array[] = []
-  let size = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > max) throw new Error(unavailable)
-      buffers.push(value)
-    }
-    return Buffer.concat(buffers)
-  } finally { await reader.cancel().catch(() => {}) }
-}
-
 function coverRedirect(location: string, from: string) {
   const url = new URL(location, from)
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return
@@ -94,7 +75,7 @@ export class OpenLibrary {
     for (let i = 0; i < 5; i++) {
       const response = await this.request(url, {
         signal, credentials: 'omit', redirect: 'manual',
-        headers: { 'User-Agent': 'BookShelf/1.4.0 (+https://github.com/alevegaa/bookshelf)',
+        headers: { 'User-Agent': userAgent,
           Accept: image ? 'image/jpeg' : 'application/json' }
       })
       if (response.status === 200) {
@@ -103,7 +84,7 @@ export class OpenLibrary {
           await response.body?.cancel()
           throw new Error(unavailable)
         }
-        return readBytes(response, image ? 10 * 1024 * 1024 : 2 * 1024 * 1024)
+        return readBytes(response, image ? 10 * 1024 * 1024 : 2 * 1024 * 1024, unavailable)
       }
       await response.body?.cancel()
       if (response.status === 429) {

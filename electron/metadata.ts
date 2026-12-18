@@ -1,3 +1,4 @@
+import { genreKey, genreName } from './genres'
 import type { Book, BookPatch, Edition, MetadataField, MetadataMatch, MetadataQuery } from './types'
 import { validDay } from './readingStats'
 
@@ -74,12 +75,12 @@ export function description(value: unknown) {
 }
 
 export function otherGenres(primary: string, values: unknown) {
-  const seen = new Set([cleanText(primary).toLocaleLowerCase('es'), 'sin categoría'])
+  const seen = new Set([genreKey(primary), 'sin categoría'])
   const result: string[] = []
   if (Array.isArray(values)) for (const v of values) {
-    const name = cleanText(v, 80)
-    if (!name || seen.has(name.toLocaleLowerCase('es'))) continue
-    seen.add(name.toLocaleLowerCase('es'))
+    const name = genreName(cleanText(v, 80))
+    if (!name || seen.has(genreKey(name))) continue
+    seen.add(genreKey(name))
     result.push(name)
     if (result.length === 10) break
   }
@@ -97,6 +98,7 @@ export function editionFields(input: Edition): Edition {
 }
 
 export function sanitizeMetadata(book: Book) {
+  book.genre = genreName(cleanText(book.genre)) || 'Sin categoría'
   for (const [k, value] of Object.entries(editionFields(book))) {
     if (value === undefined) delete book[k as keyof Edition]
     else Object.assign(book, { [k]: value })
@@ -125,7 +127,7 @@ export function editMetadata(book: Book, patch: BookPatch) {
       const value = cleanText(patch[k], k === 'synopsis' ? 8000 : 300)
       if (typeof patch[k] !== 'string') throw new Error('Campo bibliográfico no válido.')
       if (k === 'author' || k === 'title' || k === 'genre') {
-        if (value) book[k] = value
+        if (value) book[k] = k === 'genre' ? genreName(value) : value
       } else if (!value) delete book[k]
       else if (k === 'isbn') {
         if (!isbn(value)) throw new Error('El ISBN no es válido.')
@@ -148,7 +150,7 @@ export function fillMetadata(book: Book, incoming: Edition, genres: string[], fo
       Object.assign(book, { [key]: value })
     }
   }
-  if (genres.length && maySet('genre') && (force || book.genre === 'Sin categoría')) book.genre = genres[0]
+  if (genres.length && maySet('genre') && (force || book.genre === 'Sin categoría')) book.genre = genreName(genres[0])
   if (genres.length && maySet('additionalGenres') && (force || !book.additionalGenres?.length)) {
     const extra = otherGenres(book.genre, genres)
     if (extra.length || force) book.additionalGenres = extra

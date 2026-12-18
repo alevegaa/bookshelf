@@ -79,6 +79,10 @@ export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'statu
 }
 export interface ExtractedMetadata extends Edition { title?: string; author?: string; subjects?: string[] }
 export interface ImportResult { books: Book[]; collections: Collection[]; errors: string[] }
+export interface DictionaryEntry {
+  word: string
+  meanings: { category: string; definition: string }[]
+}
 export interface ComicPage { bytes: ArrayBuffer; mime: string }
 export interface Collection { id: string; name: string; bookIds: string[] }
 export interface CollectionDraft { name: string; bookIds: string[] }
@@ -123,5 +127,7 @@ export interface LibraryApi {
   metadataDetails(edition: string): Promise<MetadataResult>
   completeMetadata(id: string): Promise<Book | null>
   applyMetadata(id: string, metadata: ExtractedMetadata, cover: ArrayBuffer | null, force?: boolean): Promise<Book>
+  defineWord(word: string): Promise<DictionaryEntry>
+  openDictionarySource(word: string): Promise<void>
   setFullScreen(on: boolean): Promise<void>
 }

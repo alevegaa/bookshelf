@@ -136,3 +136,15 @@
   .lookup-busy svg, .metadata-progress svg {animation: metadata-loading 1.1s linear infinite}
 }
 @keyframes metadata-loading {to {transform: rotate(360deg)}}
+
+.genre-new, .genre-tags {display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px}
+.genre-new label {flex: 1 1 140px}
+.genre-new p {flex-basis: 100%}
+.genre-tags {margin-top: -5px}
+.genre-tags button {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--accent-border);
+  color: var(--accent-text); background: var(--accent-surface); border-radius: 15px;
+  padding: 6px 10px; font-size: 12px; overflow-wrap: anywhere;
+}
+.genre-tags button:hover {background: var(--hover)}
+.genre-tags svg {flex: none}

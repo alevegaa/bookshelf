@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, session, Menu, nativeImage } from 'electron'
+import { app, shell, BrowserWindow, dialog, ipcMain, session, Menu, nativeImage } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Library } from './library'
+import { Dictionary } from './dictionary'
 import { OpenLibrary } from './openLibrary'
 import { registerReading } from './readingIpc'
 import { registerUpdates } from './updateIpc'
@@ -114,6 +115,12 @@ async function start() {
     return library.applyOnlineMetadata(snapshot, result)
   })
   ipcMain.handle('library:metadata', (event, id: string, metadata: ExtractedMetadata, cover: ArrayBuffer | null, force?: boolean) => { assertRenderer(event); return library.applyMetadata(id,metadata,cover,force===true) })
+  const dictionary = new Dictionary()
+  ipcMain.handle('reader:define', (event, word) => { assertRenderer(event); return dictionary.lookup(word) })
+  ipcMain.handle('reader:source', async (event, word) => {
+    assertRenderer(event)
+    await shell.openExternal(dictionary.source(word))
+  })
   ipcMain.handle('reader:fullscreen', (event, on: boolean) => { assertRenderer(event); mainWindow!.setFullScreen(on===true) })
   await registerUpdates(library, () => mainWindow, assertRenderer)
   const trackReading = registerReading(library, assertRenderer)
