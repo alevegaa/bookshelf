@@ -44,6 +44,12 @@ export class Library {
       if (state.books.some(b => b.finishedOn !== undefined && (!validDay(b.finishedOn) || b.status !== 'Leído'))) {
         throw new Error('Fecha de finalización no válida.')
       }
+      for (const book of state.books) {
+        if (book.lastReadAt === undefined) continue
+        if (!Number.isSafeInteger(book.lastReadAt) || book.lastReadAt < 1 || isNaN(new Date(book.lastReadAt).getTime())) {
+          delete book.lastReadAt
+        }
+      }
       this.reading = parseHistory(state.reading, state.books)
       this.books = state.books as Book[]
       this.collections = (state.collections as Collection[]).map(c => ({ ...c, bookIds: [...new Set(c.bookIds)].filter(id => known.has(id)) }))
@@ -456,6 +462,8 @@ export class Library {
         if (position.kind === 'pdf' && Number.isSafeInteger(position.page) && position.page >= 1) book.location = { kind: 'pdf', page: position.page }
         if (position.kind === 'cbr' && Number.isSafeInteger(position.page) && position.page >= 1 && position.page <= (book.comicPages||0)) book.location = { kind:'cbr', page:position.page }
         if (position.kind === 'epub' && typeof position.cfi === 'string' && position.cfi.startsWith('epubcfi(') && position.cfi.length <= 8192) book.location = { kind: 'epub', cfi: position.cfi }
+        // Only a valid, rendered position can move a title to the front of Home.
+        if (book.location !== original.location) book.lastReadAt = Date.now()
       }
       await this.save(this.books.map(b => b.id === id ? book : b))
       return { ...book }

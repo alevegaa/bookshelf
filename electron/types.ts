@@ -37,6 +37,7 @@ export interface Book {
   favorite: boolean
   location?: Location
   addedAt: string
+  lastReadAt?: number
   finishedOn?: string
   originalTitle?: string
   metadataScanned?: boolean

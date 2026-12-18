@@ -1,0 +1,269 @@
+.sidebar .brand {padding-bottom: 26px}
+.sidebar .main-nav {margin-bottom: 27px}
+.sidebar .collection-nav {min-height: 40px}
+.app-shell .sidebar {overflow-y: auto; scrollbar-width: thin}
+.home-topbar h1 {margin: 0; font-size: 24px; letter-spacing: -.8px}
+.home-topbar .top-actions {gap: 12px}
+.home-topbar .primary-btn {height: 36px}
+.main .home-content {padding-top: 30px}
+.home-grid {
+  --series: #b6a5ff;
+  --quiet: var(--muted, #a5b1c2);
+  --warm: #ffb677;
+  --glow: #6848bf;
+  --feature: #1d203b;
+  --art-ink: #e7dcff;
+  --gutter: clamp(18px, 1.8vw, 28px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(287px, 23vw, 340px);
+  grid-template-areas: 'feature goal' 'shelves random' 'shelves activity';
+  grid-template-rows: auto auto 1fr;
+  gap: var(--gutter);
+}
+[data-library-theme="dark"] .home-grid {--feature: #1e1e25; --glow: #544968}
+[data-library-theme="light"] .home-grid {
+  --series: #5345aa; --warm: #b04d10; --feature: #edf1ff; --glow: #c1adef; --art-ink: #fff;
+}
+[data-library-theme="black-red"] .home-grid {
+  --series: #ffadb0; --warm: #ff9a84; --glow: #8d243b; --feature: #251619; --art-ink: #ffe4dc;
+}
+[data-library-theme="white-red"] .home-grid {
+  --series: #a41629; --warm: #b42339; --feature: #fff3f1; --glow: #f0a8a3; --art-ink: #fff;
+}
+[data-library-theme="christmas"] .home-grid {
+  --series: #f5d28b; --warm: #fec277; --feature: #143427; --glow: #57774a; --art-ink: #ffe0aa;
+}
+
+.home-grid h2 {margin: 0; font-size: 17px; color: var(--title); letter-spacing: -.45px}
+.home-grid button:focus-visible {outline: 2px solid var(--series); outline-offset: 3px}
+.home-icon, .home-link, .feature-pager, .feature-buttons, .home-panel h2, .home-streak, .shelf-links, .random-actions {
+  display: flex; align-items: center; gap: 8px;
+}
+.home-icon {
+  border-radius: 8px; width: 28px; height: 28px; padding: 0; justify-content: center;
+  color: var(--control-text); background: var(--surface); border: 1px solid var(--control-line);
+}
+.home-link {
+  padding: 5px 0; font-size: 12px; font-weight: 550; gap: 6px;
+  color: var(--control-text); background: none; border: 0; white-space: nowrap;
+}
+.home-icon:enabled:hover {color: var(--title); background: var(--hover)}
+.home-heart[aria-pressed=true], .home-icon.home-heart:hover {color: var(--favorite, #ffa1b8)}
+.home-link:hover {color: var(--title)}
+.home-panel {
+  background: var(--surface); border: 1px solid var(--tile-border); border-radius: 14px;
+  padding: 22px; min-width: 0;
+}
+.home-panel h2 {font-size: 15px; letter-spacing: -.2px}
+.home-panel h2 svg {color: var(--series); flex: none}
+.home-panel p {color: var(--quiet); font-size: 12px; line-height: 1.6; margin-bottom: 0}
+
+/* A quiet area for text, with the cover framed by contours on the right. */
+.home-feature {
+  grid-area: feature; display: flex; align-items: center; isolation: isolate; overflow: hidden;
+  border-radius: 16px; border: 1px solid color-mix(in srgb, var(--series) 20%, var(--tile-border));
+  position: relative; min-width: 0; min-height: 284px; padding: clamp(22px, 2.25vw, 36px);
+  background: radial-gradient(ellipse 66% 126% at 92% 63%, var(--glow), transparent 90%), var(--feature);
+}
+.home-feature::before {
+  content: ''; position: absolute; z-index: -1; width: 94%; aspect-ratio: 1; left: 40%; top: 50%;
+  transform: translateY(-53%) rotate(28deg) scaleX(.77); opacity: .24; pointer-events: none;
+  background: repeating-radial-gradient(closest-side, transparent 0 calc(6% - 1px), var(--art-ink) 6%, transparent calc(6% + .4px));
+  mask-image: radial-gradient(closest-side, #000 65%, transparent);
+}
+.feature-copy {min-width: 0; width: 62%; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; gap: 18px}
+.feature-heading {display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap}
+.home-feature h2 {
+  display: flex; align-items: center; gap: 8px; text-transform: uppercase; font-weight: 700;
+  letter-spacing: 1.5px; font-size: 10px; color: var(--series);
+}
+.feature-pager {gap: 5px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text)}
+.feature-pager .home-icon {background: none; border: none; color: inherit; width: 24px; height: 24px}
+.feature-pager .home-icon:hover {background: color-mix(in srgb, var(--title) 12%, transparent)}
+.home-feature h3 {
+  font-size: clamp(27px, 2.35vw, 39px); letter-spacing: -.04em; font-weight: 750;
+  line-height: 1.12; color: var(--title); margin: 0; text-wrap: balance;
+}
+.home-feature h3, .random-book strong {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.home-feature p, .feature-format, .shelf-book > strong, .shelf-book > span, .random-book span, .home-activity strong {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block;
+}
+.home-feature p {font-size: 14px; color: var(--text); opacity: .82; margin: 8px 0 0}
+.feature-progress, .feature-format {margin-top: 21px; max-width: 320px; color: var(--text); font-size: 12px}
+.feature-progress .progress {height: 5px; background: color-mix(in srgb, var(--text) 16%, transparent)}
+.feature-progress .progress span {background: var(--series); border-radius: inherit}
+.feature-progress > div:last-child {display: flex; align-items: center; justify-content: space-between; margin-top: 7px; font-size: 11px}
+.feature-progress > div:last-child > :first-child {font-weight: 650}
+.feature-buttons .home-icon {
+  width: 36px; height: 36px; background: color-mix(in srgb, var(--field) 38%, transparent);
+  border-color: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text);
+}
+.feature-buttons .home-icon.home-heart[aria-pressed=true] {color: var(--favorite, #ffa1b8)}
+.feature-buttons .home-icon:hover {background: var(--hover)}
+.home-feature .primary-btn {width: fit-content; font-size: 12px; padding: 11px 16px}
+.feature-art {
+  padding: 0; border: 0; background: none; width: 26%; max-width: 162px; margin: 0 5% 0 auto;
+  transform: perspective(900px) rotateY(-12deg) rotateZ(7deg);
+  box-shadow: 2px 2px 0 #e9e3da, 4px 3px 0 #b8af9e, 6px 4px 0 #ede7db, 7px 5px 0 #17162c,
+    9px 18px 22px #09062255, 22px 26px 52px #0e072958;
+  border-radius: 4px 7px 7px 4px; transition: transform .24s;
+}
+.feature-art:hover {transform: perspective(900px) rotateY(-5deg) rotateZ(3deg) translateY(-4px)}
+.home-grid .book-cover {height: auto; aspect-ratio: 2 / 3; container-type: inline-size}
+.home-grid .book-cover .cover-title {font-size: 12cqw; line-height: 1.15; max-height: 60%}
+.home-grid .book-cover .cover-author {max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: max(7px, 5cqw)}
+.home-grid .book-cover.has-image img {object-fit: cover}
+.home-grid .book-cover::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(90deg, #0003, #fff2 2%, #0002 4%, transparent 6%);
+  box-shadow: inset 0 0 0 1px #ffffff18;
+}
+.home-goal {grid-area: goal; display: flex; flex-direction: column; gap: 14px}
+.home-goal .annual-goal {padding: 0; border: none; flex: 1; background: none}
+.home-goal .goal-form-row .edit-goal {margin: 0}
+.home-goal .no-goal {margin-block: auto}
+.home-goal .home-streak {
+  border-top: 1px solid var(--line); padding-top: 15px; color: var(--control-text); font-size: 12px;
+}
+.home-streak svg {color: var(--warm)}
+.home-streak strong {margin-left: auto; color: var(--title); font-size: 13px}
+.home-goal .home-link {color: var(--series); width: fit-content}
+.home-goal .home-link:hover {text-decoration: underline; text-underline-offset: 3px}
+
+.home-shelves {grid-area: shelves; min-width: 0}
+.home-shelf + .home-shelf {margin-top: 28px}
+.home-shelf header {display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 14px}
+.shelf-links .home-link {margin-right: 6px}
+.shelf-links {gap: 6px}
+.home-books {display: grid; gap: 16px}
+.home-books article {position: relative; min-width: 0}
+.shelf-book {display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; color: var(--text)}
+.shelf-book .book-cover {box-shadow: 0 6px 13px #0002; transition: transform .2s}
+.shelf-book:hover .book-cover, .shelf-book:focus-visible .book-cover {transform: translateY(-3px)}
+.shelf-book > strong {margin-top: 11px; font-size: 13px; font-weight: 650; color: var(--title)}
+.shelf-book > span {margin-top: 4px; font-size: 11px; color: var(--quiet)}
+.shelf-tools {position: absolute; display: flex; flex-direction: row-reverse; justify-content: space-between; inset: 7px 7px auto; pointer-events: none}
+.shelf-tools .home-icon {
+  opacity: 0; pointer-events: auto; color: white; background: #101520d9; border-radius: 50%; border: none; transition: opacity .16s;
+}
+.shelf-tools .home-icon[aria-pressed=true], .shelf-tools .home-icon.home-heart:hover {color: #ff9bb3; opacity: 1}
+.home-books article:is(:hover, :focus-within) .home-icon {opacity: 1}
+.shelf-tools .home-icon:hover {background: #090b10; color: white}
+.shelf-empty {font-size: 12px; line-height: 1.6; padding: 20px; color: var(--quiet); border: 1px dashed var(--line); border-radius: 10px; margin: 0}
+.random-pick {grid-area: random; display: flex; flex-direction: column; gap: 19px}
+.random-book, .home-activity button {
+  display: grid; align-items: center; text-align: left; background: none; border: none; padding: 0;
+  gap: 13px; width: 100%; color: var(--text); font-size: 13px;
+}
+.random-book {grid-template-columns: 31% minmax(0, 1fr)}
+.random-book .book-cover {border-radius: 3px 5px 5px 3px; padding: 8px}
+.random-book .book-cover.has-image {padding: 0}
+.random-book .book-cover .cover-brand {top: 8px}
+.random-book .book-cover .cover-author {margin-top: 6px}
+.random-book strong {color: var(--title); font-size: 15px; line-height: 1.28; letter-spacing: -.25px}
+.random-book span {font-size: 12px; color: var(--quiet); margin: 5px 0 12px}
+.random-book small {font-size: 11px; color: var(--control-text)}
+.random-actions {justify-content: space-between}
+.random-actions .tool-btn {font-size: 12px; font-weight: 600; color: var(--title); background: var(--action); padding: 8px 11px}
+.random-actions .tool-btn:hover {background: var(--hover)}
+.home-activity {grid-area: activity; align-self: start}
+.home-activity ol {padding: 0; margin: 6px 0 -12px; list-style: none}
+.home-activity li + li {border-top: 1px solid var(--divider)}
+.home-activity button {padding: 15px 0; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px}
+.home-activity button:hover strong, .random-book:hover strong {color: var(--series)}
+.home-activity strong {font-size: 12px; font-weight: 600}
+.home-activity small, .home-activity time {font-size: 11px; color: var(--quiet)}
+.home-activity small {display: block; line-height: 1.45; margin-top: 3px}
+.home-activity button > span {
+  width: 30px; height: 30px; display: grid; place-items: center; color: var(--series);
+  background: color-mix(in srgb, currentColor 12%, transparent); border-radius: 50%;
+}
+.home-activity button .activity-done {color: var(--green-text, #86d9b2)}
+.home-activity > p {margin-top: 18px}
+
+.home-grid.home-first-run {grid-template-areas: 'feature goal'; grid-template-rows: auto}
+.home-welcome .feature-copy {justify-content: center; gap: 16px}
+.home-welcome p {white-space: normal; margin: 0 0 8px; max-width: 35ch; line-height: 1.55}
+.welcome-books {
+  margin: 0 4% 0 auto; display: flex; align-items: flex-end; justify-content: center; gap: 3%;
+  width: 31%; aspect-ratio: 1; max-width: 205px; filter: drop-shadow(9px 16px 10px #0e072958);
+  transform: perspective(800px) rotateY(-12deg) rotateZ(5deg);
+}
+.welcome-books i {
+  position: relative; width: 21%; height: 85%; border-radius: 12% / 3%;
+  color: #ffe1aa; background: linear-gradient(90deg, #0003, #fff2 18%, transparent 58%, #0004), #b95551;
+  box-shadow: inset 0 2px 0 #ffffff60, inset 0 -3px 0 #0005;
+}
+.welcome-books i:nth-child(2) {height: 97%; width: 25%; background-color: #244b4b}
+.welcome-books i:last-child {height: 78%; background-color: #81517c; transform-origin: left bottom; transform: rotate(13deg)}
+.welcome-books i::before {content: ''; position: absolute; inset: 9% 0; border-block: 4px double currentColor}
+.welcome-books i::after {
+  content: ''; position: absolute; top: 35%; left: 34%; width: 31%; aspect-ratio: 1;
+  transform: scaleY(1.7) rotate(45deg); box-shadow: 0 0 0 1px currentColor; border: 2px solid transparent;
+  background: currentColor content-box;
+}
+
+@media (max-width: 1250px) {
+  .main .home-content, .main .home-topbar {padding-inline: 3.5%}
+  .home-panel {padding: 17px}
+  .home-feature {padding: 23px}
+  .home-grid .feature-copy {width: 64%}
+  .feature-art {margin-right: 4%}
+}
+@media (max-width: 1110px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'feature feature' 'goal random' 'shelves shelves' 'activity activity';
+    grid-template-rows: auto;
+  }
+  .home-grid.home-first-run {grid-template-columns: 1fr; grid-template-areas: 'feature' 'goal'}
+  .home-feature {min-height: 256px}
+  .random-actions {flex-wrap: wrap}
+  .random-pick {justify-content: space-between}
+  .random-book {grid-template-columns: min(31%, 83px) minmax(0, 1fr)}
+  .home-goal .goal-form-row {gap: 5px}
+  .home-goal .goal-form-row button {padding: 8px}
+}
+@media (max-width: 880px) {
+  .home-topbar .search {width: min(212px, 42vw)}
+  .home-topbar .search kbd {display: none}
+  .home-goal .goal-content {gap: 12px}
+  .home-goal .goal-content strong {font-size: 14px}
+  .home-goal .goal-ring {width: 58px; height: 58px}
+  .home-panel {padding: 15px}
+  .home-feature h2 {letter-spacing: 1px}
+  .home-feature .primary-btn {padding: 11px 12px}
+  .home-grid .feature-buttons {gap: 6px}
+}
+@media (max-width: 615px) {
+  .home-grid {grid-template-columns: minmax(0, 1fr); grid-template-areas: 'feature' 'goal' 'shelves' 'random' 'activity'}
+  .home-grid .feature-copy {width: 66%}
+  .home-feature {padding: 18px}
+  .home-feature h3 {font-size: 23px}
+  .feature-buttons {flex-wrap: wrap}
+  .feature-art {margin-right: 2%}
+  .home-topbar .primary-btn {font-size: 0; gap: 0; padding: 10px}
+  .home-topbar h1 {font-size: 19px}
+  .home-topbar .top-actions {min-width: 0; gap: 8px}
+  .home-topbar .search {width: min(70%, 210px)}
+  .home-topbar .search input {min-width: 0}
+}
+@media (max-height: 740px) {
+  .app-shell .sidebar {padding-block: 14px 12px}
+  .sidebar .main-nav, .app-shell .sidebar .collection-nav {margin-bottom: 10px}
+  .app-shell .sidebar .collection-nav {min-height: 40px}
+  .app-shell .sidebar .brand {padding-bottom: 14px}
+  .app-shell .sidebar .nav-item {padding-block: 8px}
+  .app-shell .sidebar .side-divider {margin-block: 10px}
+  .sidebar > .side-label {padding-bottom: 7px}
+}
+@media (hover: none) {
+  .shelf-tools .home-icon {opacity: 1}
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-grid *, .home-grid button {transition: none}
+  .home-grid .feature-art:hover {transform: perspective(900px) rotateY(-12deg) rotateZ(7deg)}
+  .shelf-book:hover .book-cover {transform: none}
+}

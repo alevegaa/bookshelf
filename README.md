@@ -18,6 +18,16 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Inicio en la versión 1.3.0
+
+Al abrir BookShelf, **Inicio** te muestra la última lectura en curso. Usa las flechas para cambiar de libro y pulsa **Continuar lectura** para volver a la posición guardada. Si aún no tienes lecturas en curso, puedes empezar un libro pendiente o volver a abrir uno terminado.
+
+- Recorre **Añadidos recientemente**, **Lecturas pendientes** y **Libros favoritos**. Pulsa el corazón para cambiar tus favoritos o **Ver todos** para abrir la lista completa en **Biblioteca**.
+- En **Selección aleatoria**, pulsa **Elegir otro** para ver una sugerencia distinta si tienes más de un libro.
+- El **Objetivo anual** se comparte con **Estadísticas**. En **Actividad reciente** puedes abrir las últimas cinco entradas, agrupadas por libro y día, con páginas, tiempo y finalizaciones.
+
+La búsqueda de Inicio abre los resultados en Biblioteca. Las fechas y posiciones se guardan en este equipo. Para ordenar las lecturas anteriores a esta versión, BookShelf utiliza el último día registrado y resuelve los empates por fecha de incorporación.
+
 ## Estadísticas de lectura en la versión 1.2.0
 
 Abre **Estadísticas** en la barra lateral y elige un año. El gráfico permite alternar entre libros terminados, páginas y tiempo de lectura. Selecciona un mes para ver los tres datos juntos.
@@ -81,7 +91,7 @@ Las sesiones se registran desde que empiezas a usar esta versión. Añadir una f
 
 ## Primeros pasos
 
-Pulsa **Añadir libros**, selecciona un EPUB/PDF sin DRM o un CBR y después **Leer**. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. Cierra el lector con **Biblioteca** y continúa después con **Continuar lectura**.
+Pulsa **Añadir libros**, selecciona un EPUB o PDF sin DRM o un CBR y abre su portada. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. La flecha superior te devuelve a **Inicio** o **Biblioteca**, según desde dónde hayas abierto el libro.
 
 ## Desarrollo: comprobar y compilar
 

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChartColumn, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
+import { House, ChartColumn, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
 import type { Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft, UpdateStatus } from '../electron/types'
 import { formatBookRating } from '../electron/types'
 import { sortBooks, bookSortOptions, parseBookSort, getBookSortOption, reverseBookSort, isAscendingBookSort } from '../electron/librarySort'
 import type { BookSort } from '../electron/librarySort'
+import { Home } from './home/Home'
 import { Statistics } from './statistics/Statistics'
 import { Reader } from './reader/Reader'
 import { BookDetails } from './BookDetails'
@@ -17,12 +18,14 @@ import { standardGenres } from '../electron/genres'
 
 const filters = ['Todos', 'En lectura', 'Pendiente', 'Leído', 'Favoritos'] as const
 type Filter = typeof filters[number]
+type Page = 'home' | 'library' | 'statistics'
 const metadataTasks = new Set<string>()
 const sortStorageKey='bookshelf.library.sort'
 const loadBookSort=():BookSort=>{try{return parseBookSort(localStorage.getItem(sortStorageKey))}catch{return 'recent'}}
 
 export default function App() {
-  const [statistics, setStatistics] = useState(false)
+  const [page, setPage] = useState<Page>('home')
+  const home = page === 'home'
   const [settings,setSettings]=useState(false)
   const appearance = useLibraryTheme()
   const [updates, setUpdates] = useState<UpdateStatus>()
@@ -87,11 +90,11 @@ export default function App() {
   }, [readingId,collectionEditor,selectedId,journalId])
 
   const genres = useMemo(() => Array.from(new Set([...standardGenres,...books.map(b => b.genre)])).sort((a,b) => a.localeCompare(b)), [books])
-  const visible = useMemo(() => sortBooks(books.filter(book => {
+  const visible = useMemo(() => page !== 'library' ? [] : sortBooks(books.filter(book => {
     const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     const matches = normalize(book.title + ' ' + book.author + ' ' + book.genre).includes(normalize(query))
     return (!activeCollection || activeCollection.bookIds.includes(book.id)) && matches && (!genre || genre === book.genre) && (filter === 'Todos' || (filter === 'Favoritos' ? book.favorite : book.status === filter))
-  }),bookSort), [books, filter, query, genre,activeCollection,bookSort])
+  }),bookSort), [page, books, filter, query, genre,activeCollection,bookSort])
   const counts = { all: books.length, reading: books.filter(b => b.status === 'En lectura').length, done: books.filter(b => b.status === 'Leído').length }
 
   const cancelRemove=()=>{setRemoving(false);setRemoveIds([])}
@@ -160,10 +163,16 @@ export default function App() {
   },[books,api,loading,importing,readingId,selectedId,settings])
   const refresh=async(book:Book)=>{setMetadataBusy(true);try{await extract(book,true)}finally{setMetadataBusy(false)}}
   const chooseCover=async(book:Book)=>{if(!api)return;setMetadataBusy(true);try{const result=await api.chooseCover(book.id);if(result)replaceBook(result)}catch(err){setError(err instanceof Error?err.message:'No se pudo cambiar la portada.')}finally{setMetadataBusy(false)}}
-  const selectCollection=(id:string)=>{
-    setStatistics(false)
-    cancelRemove();setCollectionId(id);setFilter('Todos');setGenre('');setQuery('')
+  const navigate = (next: Page, filter: Filter = 'Todos', collection?: string) => {
+    cancelRemove()
+    setPage(next)
+    setCollectionId(collection)
+    setFilter(filter)
+    setGenre('')
+    setQuery('')
+    window.scrollTo(0, 0)
   }
+  const selectCollection = (id: string) => navigate('library', 'Todos', id)
   const saveCollection=async(draft:CollectionDraft)=>{
     if(!api||!collectionEditor)return
     const result=await api.saveCollection(collectionEditor.id??null,draft)
@@ -194,27 +203,38 @@ export default function App() {
   }
   const startReading = (book: Book) => {
     setSelectedId(undefined)
-    setStatistics(false)
+    if (page === 'statistics') navigate('library')
     setReadingId(book.id)
     setError('')
   }
 
+  const notices = <>
+    {!api && <p className="library-notice">Esta es la vista previa web. Abre BookShelf con <code>npm run desktop</code> para importar y leer libros.</p>}
+    {error && <div className="library-notice error" role="alert"><span>{error}</span><button aria-label="Cerrar aviso" onClick={()=>setError('')}><X size={17}/></button></div>}
+  </>
+
   return <div className="app-shell" data-library-theme={appearance.theme}>
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><BookOpen size={21}/></div><span>Book<span className="brand-light">Shelf</span></span></div>
+      <nav className="main-nav" aria-label="Principal">
+        <button title="Inicio" className={'nav-item' + (home ? ' active' : '')}
+          aria-current={home ? 'page' : undefined} disabled={importing || removeBusy}
+          onClick={() => navigate('home')}><House size={17}/> Inicio</button>
+        <button title="Estadísticas" className={'nav-item' + (page === 'statistics' ? ' active' : '')}
+          aria-current={page === 'statistics' ? 'page' : undefined} disabled={loading || importing || removeBusy}
+          onClick={() => navigate('statistics')}><ChartColumn size={17}/> Estadísticas</button>
+      </nav>
       <div className="side-label">BIBLIOTECA</div>
       <nav>
         {filters.map((item, index) => {
           const Icon = [Library, BookOpen, Clock3, Check, Heart][index]
           const label = ['Todos los libros', 'En lectura', 'Por leer', 'Leídos', 'Favoritos'][index]
           const count = [counts.all, counts.reading, books.filter(b=>b.status==='Pendiente').length, counts.done, books.filter(b=>b.favorite).length][index]
-          return <button key={item} title={label} className={'nav-item ' + (!statistics && !activeCollection && filter === item ? 'active' : '')} disabled={removeBusy} onClick={() => {cancelRemove();setStatistics(false);setCollectionId(undefined);setFilter(item);setGenre('');setQuery('')}}><Icon size={17}/> {label}<span>{count}</span></button>
+          const active = page === 'library' && !activeCollection && filter === item
+          return <button key={item} title={label} className={'nav-item' + (active ? ' active' : '')}
+            aria-current={active ? 'page' : undefined} disabled={removeBusy || importing}
+            onClick={() => navigate('library', item)}><Icon size={17}/> {label}<span>{count}</span></button>
         })}
-        <button title="Estadísticas" className={'nav-item' + (statistics ? ' active' : '')}
-          aria-current={statistics ? 'page' : undefined} disabled={loading || importing || removeBusy}
-          onClick={() => { cancelRemove(); setStatistics(true); setCollectionId(undefined); window.scrollTo(0, 0) }}>
-          <ChartColumn size={17}/> Estadísticas
-        </button>
       </nav>
       <div className="side-divider"/>
       <div className="collection-side-head"><span className="side-label">COLECCIONES</span><button className="sidebar-add" aria-label="Nueva colección" title="Nueva colección" disabled={!api||loading||importing||removing||removeBusy} onClick={()=>setCollectionEditor({initialIds:[]})}><FolderPlus size={18}/></button></div>
@@ -229,12 +249,29 @@ export default function App() {
       <div className="sidebar-bottom"><div className="storage-icon"><BookOpen size={17}/></div><div><strong>Tu biblioteca</strong><small>Almacenamiento local</small></div><span className="online-dot"/></div>
     </aside>
     <main className="main">
-      {statistics ? <Statistics books={books} api={api} editBook={setSelectedId}/> : <>
-      <header className="topbar"><div className="breadcrumb">Mi biblioteca <span>/</span> <b>{activeCollection?.name??filter}</b></div><div className="top-actions"><div className="search"><Search size={16}/><input ref={searchRef} value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar libros, autores..."/><kbd>Ctrl K</kbd></div></div></header>
-      <section className="content">
+      {page === 'statistics' ? <Statistics books={books} api={api} editBook={setSelectedId}/> : <>
+      <header className={'topbar' + (home ? ' home-topbar' : '')}>
+        {home ? <h1>Inicio</h1> : <div className="breadcrumb">Mi biblioteca <span>/</span> <b>{activeCollection?.name??filter}</b></div>}
+        <div className="top-actions">
+          <div className="search"><Search size={16}/>
+            <input ref={searchRef} value={query} onChange={event => {
+              if (home) navigate('library')
+              setQuery(event.target.value)
+            }} aria-label="Buscar libros o autores" placeholder="Buscar libros, autores..."/><kbd>Ctrl K</kbd>
+          </div>
+          {home && !!books.length && <button className="primary-btn" disabled={!api || importing}
+            onClick={() => void importFiles()}><Plus size={17}/>{importing ? 'Importando…' : 'Añadir libros'}</button>}
+        </div>
+      </header>
+      {home ? <div className="content home-content">
+        {notices}
+        {loading ? <p role="status">Cargando biblioteca…</p> :
+          <Home books={books} api={api} importing={importing} reading={!!reading}
+            read={startReading} details={setSelectedId} toggleFavorite={book=>void update(book.id,{favorite:!book.favorite})}
+            addBooks={()=>void importFiles()} browse={filter=>navigate('library', filter)} statistics={()=>navigate('statistics')}/>}
+      </div> : <section className="content">
         <div className="welcome"><div><h1>{activeCollection?.name??'Tu biblioteca'}<span>.</span></h1><p>{activeCollection?'Los libros añadidos aquí se guardan en esta colección.':'Organiza tus libros y continúa donde lo dejaste.'}</p></div><button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Plus size={17}/> {importing ? 'Importando…' : 'Añadir libros'}</button></div>
-        {!api && <p className="library-notice">Esta es la vista previa web. Abre BookShelf con <code>npm run desktop</code> para importar y leer libros.</p>}
-        {error && <div className="library-notice error" role="alert"><span>{error}</span><button aria-label="Cerrar aviso" onClick={()=>setError('')}><X size={17}/></button></div>}
+        {notices}
         <div className="stats">
           <div className="stat-card"><div className="stat-icon blue"><Library size={18}/></div><div><small>EN TU BIBLIOTECA</small><strong>{counts.all}<i> libros</i></strong></div></div>
           <div className="stat-card"><div className="stat-icon amber"><BookOpen size={18}/></div><div><small>EN PROGRESO</small><strong>{counts.reading}<i> libros</i></strong></div></div>
@@ -253,14 +290,14 @@ export default function App() {
           {!removing&&<><button className={'card-favorite ' + (book.favorite ? 'is-favorite' : '')} aria-label={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'} onClick={()=>void update(book.id,{favorite:!book.favorite})}><Heart size={16} fill={book.favorite ? 'currentColor':'none'}/></button>
           <button className="more-btn" title="Detalles" aria-label="Detalles" disabled={importing} onClick={() => setSelectedId(book.id)}><MoreHorizontal size={17}/></button></>}
         </article>)}</div> : <div className="empty"><BookMarked size={38}/><h3>{activeCollection&&!activeCollection.bookIds.length?'Esta colección está vacía':books.length ? 'No hay libros que coincidan' : 'Tu biblioteca está vacía'}</h3><p>{activeCollection&&!activeCollection.bookIds.length?'Añade los libros que quieras agrupar.':books.length ? 'Prueba otra búsqueda o cambia el filtro.' : 'Importa tus archivos EPUB, PDF o CBR para empezar a leer.'}</p>{activeCollection&&!activeCollection.bookIds.length&&<button className="primary-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}><Plus size={16}/> Añadir a la colección</button>}{!books.length&&!activeCollection && <button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Upload size={16}/> Importar libros</button>}</div>}
-      </section>
+      </section>}
       </>}
     </main>
     {settings&&api&&<SettingsDialog api={api} updates={updates} appearance={appearance} close={()=>setSettings(false)}/>}
     {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
     {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={async patch=>{if(api)replaceBook(await api.updateBook(selected.id,patch))}} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
     {collectionEditor&&<CollectionDialog key={collectionEditor.id??'new'} collection={collections.find(c=>c.id===collectionEditor.id)} books={books} initialIds={collectionEditor.initialIds} close={()=>setCollectionEditor(undefined)} save={saveCollection} remove={deleteCollection}/>}
-    {reading && <Reader key={reading.id} book={reading} onClose={()=>setReadingId(undefined)} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{void update(reading.id,patch)}}/>}
+    {reading && <Reader key={reading.id} book={reading} backLabel={home?'Inicio':'Biblioteca'} onClose={()=>setReadingId(undefined)} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{void update(reading.id,patch)}}/>}
     {reading && error && <div className="reader-save-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Cerrar aviso"><X size={15}/></button></div>}
   </div>
 }
