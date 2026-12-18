@@ -7,11 +7,13 @@ export const standardGenres = [
 ] as const
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 const aliases: [string, string][] = [
+  ['juvenile','Infantil y juvenil'], ['young adult','Infantil y juvenil'], ["children's",'Infantil y juvenil'],
+  ['graphic novels','Cómic y manga'], ['historical fiction','Novela histórica'], ['ghost stories','Terror'],
   ['oposicion','Oposiciones'], ['civil service exams','Oposiciones'],
   ['science fiction','Ciencia ficción'], ['sci-fi','Ciencia ficción'], ['fantasy','Fantasía'],
   ['mystery','Misterio y suspense'], ['thriller','Misterio y suspense'], ['detective','Policíaca y crimen'],
   ['crime','Policíaca y crimen'], ['romance','Romance'], ['horror','Terror'], ['history','Historia'],
-  ['historical fiction','Novela histórica'], ['biography','Biografía y memorias'],
+  ['biography','Biografía y memorias'],
   ['poetry','Poesía'], ['classics','Clásicos'], ['adventure','Aventura'], ['philosophy','Filosofía'],
   ['dystop','Distopía'], ['manga','Cómic y manga'], ['comics','Cómic y manga'], ['psychology','Psicología'],
   ['travel','Viajes'], ['self-help','Desarrollo personal'], ['ciencia ficcion','Ciencia ficción'],
@@ -27,4 +29,18 @@ export function detectGenre(subjects: string[] = []): string | undefined {
     const alias = aliases.find(([key]) => n.includes(key))
     if (alias) return alias[1]
   }
+}
+
+export function bookGenres(book: {genre: string; additionalGenres?: string[]}) {
+  return [book.genre, ...(book.additionalGenres ?? [])]
+}
+
+export function detectGenres(subjects: string[]) {
+  const found = new Set<string>()
+  for (const subject of subjects.slice(0, 100)) {
+    const genre = detectGenre([subject])
+    if (genre && genre !== 'Sin categoría') found.add(genre)
+    if (found.size === 6) break
+  }
+  return [...found]
 }

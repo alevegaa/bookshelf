@@ -14,7 +14,8 @@ import { SettingsDialog } from './SettingsDialog'
 import { useLibraryTheme } from './libraryTheme'
 import { BookCover } from './BookCover'
 import { inspectBook } from './metadata'
-import { standardGenres } from '../electron/genres'
+import { MetadataNotice, useOnlineMetadata } from './OnlineMetadata'
+import { bookGenres, standardGenres } from '../electron/genres'
 
 const filters = ['Todos', 'En lectura', 'Pendiente', 'Leído', 'Favoritos'] as const
 type Filter = typeof filters[number]
@@ -89,11 +90,12 @@ export default function App() {
     return () => window.removeEventListener('keydown', listener)
   }, [readingId,collectionEditor,selectedId,journalId])
 
-  const genres = useMemo(() => Array.from(new Set([...standardGenres,...books.map(b => b.genre)])).sort((a,b) => a.localeCompare(b)), [books])
+  const genres = useMemo(() => Array.from(new Set([...standardGenres,...books.flatMap(bookGenres)])).sort((a,b) => a.localeCompare(b)), [books])
   const visible = useMemo(() => page !== 'library' ? [] : sortBooks(books.filter(book => {
     const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    const matches = normalize(book.title + ' ' + book.author + ' ' + book.genre).includes(normalize(query))
-    return (!activeCollection || activeCollection.bookIds.includes(book.id)) && matches && (!genre || genre === book.genre) && (filter === 'Todos' || (filter === 'Favoritos' ? book.favorite : book.status === filter))
+    const matches = normalize([book.title, book.author, book.publisher, book.isbn, ...bookGenres(book)].join(' ')).includes(normalize(query)) ||
+      (!!book.isbn && /^[\dXx -]+$/.test(query) && !!query.replace(/[ -]/g,'') && book.isbn.includes(query.replace(/[ -]/g,'').toUpperCase()))
+    return (!activeCollection || activeCollection.bookIds.includes(book.id)) && matches && (!genre || bookGenres(book).includes(genre)) && (filter === 'Todos' || (filter === 'Favoritos' ? book.favorite : book.status === filter))
   }),bookSort), [page, books, filter, query, genre,activeCollection,bookSort])
   const counts = { all: books.length, reading: books.filter(b => b.status === 'En lectura').length, done: books.filter(b => b.status === 'Leído').length }
 
@@ -111,6 +113,7 @@ export default function App() {
     setError('')
     try {
       const result = await api.importBooks(target)
+      online.imported(result.books)
       setBooks(result.books)
       setCollections(result.collections)
       setFilter('Todos')
@@ -130,6 +133,7 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo guardar el cambio.') }
   }
   const replaceBook=(book:Book)=>setBooks(prev=>prev.map(b=>b.id===book.id?book:b))
+  const online = useOnlineMetadata(api, books, !!readingId || importing || !!selectedId || loading, replaceBook)
   const saveJournal=async(id:string,journal:ReadingJournal)=>{
     if(!api)throw new Error('Biblioteca no disponible.')
     replaceBook(await api.updateBook(id,{journal}))
@@ -162,7 +166,16 @@ export default function App() {
     if(next)void extract(next)
   },[books,api,loading,importing,readingId,selectedId,settings])
   const refresh=async(book:Book)=>{setMetadataBusy(true);try{await extract(book,true)}finally{setMetadataBusy(false)}}
-  const chooseCover=async(book:Book)=>{if(!api)return;setMetadataBusy(true);try{const result=await api.chooseCover(book.id);if(result)replaceBook(result)}catch(err){setError(err instanceof Error?err.message:'No se pudo cambiar la portada.')}finally{setMetadataBusy(false)}}
+  const chooseCover = async (book: Book) => {
+    if (!api) return false
+    setMetadataBusy(true)
+    try {
+      const result = await api.chooseCover(book.id)
+      if (!result || result.coverVersion === book.coverVersion) return false
+      replaceBook(result)
+      return true
+    } finally { setMetadataBusy(false) }
+  }
   const navigate = (next: Page, filter: Filter = 'Todos', collection?: string) => {
     cancelRemove()
     setPage(next)
@@ -209,6 +222,7 @@ export default function App() {
   }
 
   const notices = <>
+    {api && <MetadataNotice online={online}/>}
     {!api && <p className="library-notice">Esta es la vista previa web. Abre BookShelf con <code>npm run desktop</code> para importar y leer libros.</p>}
     {error && <div className="library-notice error" role="alert"><span>{error}</span><button aria-label="Cerrar aviso" onClick={()=>setError('')}><X size={17}/></button></div>}
   </>
@@ -257,7 +271,7 @@ export default function App() {
             <input ref={searchRef} value={query} onChange={event => {
               if (home) navigate('library')
               setQuery(event.target.value)
-            }} aria-label="Buscar libros o autores" placeholder="Buscar libros, autores..."/><kbd>Ctrl K</kbd>
+            }} aria-label="Buscar libros o autores" placeholder="Libros, autores, ISBN…"/><kbd>Ctrl K</kbd>
           </div>
           {home && !!books.length && <button className="primary-btn" disabled={!api || importing}
             onClick={() => void importFiles()}><Plus size={17}/>{importing ? 'Importando…' : 'Añadir libros'}</button>}
@@ -293,7 +307,7 @@ export default function App() {
       </section>}
       </>}
     </main>
-    {settings&&api&&<SettingsDialog api={api} updates={updates} appearance={appearance} close={()=>setSettings(false)}/>}
+    {settings&&api&&<SettingsDialog api={api} online={online} updates={updates} appearance={appearance} close={()=>setSettings(false)}/>}
     {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
     {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={async patch=>{if(api)replaceBook(await api.updateBook(selected.id,patch))}} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
     {collectionEditor&&<CollectionDialog key={collectionEditor.id??'new'} collection={collections.find(c=>c.id===collectionEditor.id)} books={books} initialIds={collectionEditor.initialIds} close={()=>setCollectionEditor(undefined)} save={saveCollection} remove={deleteCollection}/>}
