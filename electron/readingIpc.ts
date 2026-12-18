@@ -2,6 +2,7 @@ import { dialog, ipcMain, powerMonitor, type BrowserWindow, type IpcMainInvokeEv
 import type { Library } from './library'
 import type { BookPatch } from './types'
 import type { LearningCommand, Purpose } from './learning'
+import { PaceMeter, type Pace, type PageMeasure } from './pace'
 import { ReadingSession } from './readingSession'
 import { StudyClock, type StudyCommand } from './study'
 import { floatingTimer } from './floating'
@@ -14,7 +15,11 @@ export function registerReading(library: Library, assertRenderer: (event: IpcMai
     warned = true
     dialog.showErrorBox('Actividad', 'No se pudo guardar parte de la sesión. Comprueba el espacio disponible en el disco.')
   }
+  const pace=new PaceMeter()
+  let pending:{id:string; sample:Pace}|undefined
+  const clearPace=()=>{pace.reset(); pending=undefined}
   const session = new ReadingSession((id,day,entry)=>{
+    if (purpose==='reading') pace.elapsed(id,entry.ms)
     const task = purpose==='reading' ? library.recordReading(id,day,entry) : library.recordStudy(day,{studyMs:entry.ms})
     void task.catch(failed)
   })
@@ -59,6 +64,7 @@ export function registerReading(library: Library, assertRenderer: (event: IpcMai
     if (!['reading','study','practice'].includes(next)) throw new Error('Modo no válido.')
     if (purpose===next) return
     pause()
+    clearPace()
     if (purpose==='practice') session.show('',[])
     purpose=next
     if (purpose==='practice') session.show('practice',['practice'])
@@ -75,7 +81,9 @@ export function registerReading(library: Library, assertRenderer: (event: IpcMai
   })
   ipcMain.handle('library:update',(event,id:string,patch:BookPatch)=>{
     assertRenderer(event)
-    return library.update(id,patch,purpose!=='reading'||running())
+    const sample=patch?.location && pending?.id===id ? pending.sample : undefined
+    if (patch?.location) pending=undefined
+    return library.update(id,patch,purpose!=='reading'||running(),sample)
   })
   ipcMain.handle('study:get', event => {
     assertRenderer(event)
@@ -99,10 +107,14 @@ export function registerReading(library: Library, assertRenderer: (event: IpcMai
     assertRenderer(event)
     return library.setReadingGoal(year, books)
   })
-  ipcMain.handle('reading:pages', (event, id: string, pages: string[]) => {
+  ipcMain.handle('reading:pages', (event, id: string, pages: string[], info?:PageMeasure) => {
     assertRenderer(event)
     library.validatePages(id, pages)
     if (purpose!=='practice') session.show(id, pages)
+    if (purpose!=='reading' || running()) return clearPace()
+    const sample=pace.report(id,pages,info)
+    if (info?.turn==='close') clearPace()
+    if (sample) pending={id,sample}
   })
 
   return (win:BrowserWindow)=>{
@@ -112,7 +124,7 @@ export function registerReading(library: Library, assertRenderer: (event: IpcMai
     const resume = () => { suspended = false; focus() }
     const lock = () => { locked = true; updateStudy({type:'pause'}); pause() }
     const unlock = () => { locked = false; focus() }
-    const clear = () => {session.show('', []); purpose='reading'}
+    const clear = () => {session.show('', []); clearPace(); purpose='reading'}
     const tick = setInterval(checkpoint,30000)
     powerMonitor.on('suspend', suspend).on('resume', resume)
       .on('lock-screen', lock).on('unlock-screen', unlock)

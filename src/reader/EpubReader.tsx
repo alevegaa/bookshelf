@@ -3,6 +3,8 @@ import ePub, { EpubCFI } from 'epubjs'
 import type { Rendition, Location as EpubLocation, NavItem, Contents } from 'epubjs'
 import type { Annotation, Book } from '../../electron/types'
 import { emptyControls, highlightColors } from './model'
+import { countWords, type Turn } from '../../electron/pace'
+import { wordIndex, remainingText } from './chapter'
 import { attachPageGestures } from './pageGestures'
 import { ReaderProgress } from './ReaderProgress'
 import type { ControlsRef, ReaderSettings, SavePosition, SearchHit, TextSelection, Theme, ReaderPageUi } from './model'
@@ -173,6 +175,8 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
     let rendition:Rendition|undefined
     let timer:ReturnType<typeof setTimeout>|undefined
     let totalChapters=1,locationsReady=false
+    const wordCounts=new Map<number,number>()
+    let motion:Turn='layout'
     const fail=(err:unknown)=>{
       if(disposed)return
       onPages([])
@@ -182,19 +186,43 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
       if(disposed||!location?.start?.cfi)return
       latestRef.current=location
       const start=location.start
-      const fraction=locationsReady?publication.locations.percentageFromCfi(start.cfi):(start.index+(Math.max(1,start.displayed?.page||1)-1)/Math.max(1,start.displayed?.total||1))/totalChapters
+      let fraction=locationsReady?publication.locations.percentageFromCfi(start.cfi):(start.index+(Math.max(1,start.displayed?.page||1)-1)/Math.max(1,start.displayed?.total||1))/totalChapters
+      let words=0, remaining={}
+      if(rendition){
+        try {
+          words=countWords(pageText(rendition,location))
+          const range=rendition.getRange(start.cfi)
+          if(range){
+            const anchors=itemsRef.current.filter(item=>item.href.includes('#') && pathPart(item.href)===pathPart(start.href)).map(item=>item.href.split('#')[1])
+            let more=0,bookLength=0
+            if(locationsReady)for(const [index,count] of wordCounts){
+              if(index>start.index)more+=count
+              bookLength+=count
+            }
+            const left=remainingText(range,anchors,locationsReady?more:undefined)
+            // Percentages from coarse EPUB locations jump straight to 99% in
+            // short books. Use the same word offsets as the remaining time.
+            if(bookLength && left.bookWords!==undefined && wordCounts.has(start.index))
+              fraction=1-left.bookWords/bookLength
+            remaining=left
+          }
+        } catch { /* A fixed-layout or image EPUB may have no text range. */ }
+      }
       const percent=location.atEnd?100:Math.min(99,Math.max(0,Math.round((Number.isFinite(fraction)?fraction:0)*100)))
-      pageInfo.current({current:start.displayed?.page||1,total:start.displayed?.total||1,chapter:true})
+      const current=start.displayed?.page||1,total=start.displayed?.total||1
+      const bookPages=locationsReady && ![...wordCounts.values()].some(Boolean) ? totalChapters-start.index : undefined
+      pageInfo.current({current,total,chapter:true,chapterPages:total-current+1,bookPages,...remaining})
       updateIndex(location)
       // EPUB pages are relative to the spine item and the current layout.
       const first=start.index+':'+(start.displayed?.page||1)
       const end=location.end
       const last=end?.displayed?.page ? end.index+':'+end.displayed.page : first
-      onPages(first===last?[first]:[first,last])
+      onPages(first===last?[first]:[first,last],{words,turn:motion})
+      motion='layout'
       save.current({location:{kind:'epub',cfi:start.cfi},progress:percent,status:percent===100?'Leído':'En lectura'})
     }
-    const turn=async(direction:-1|1)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;try{await(direction===-1?rendition.prev():rendition.next())}catch(err){fail(err)}finally{busy.current=false}}
-    const go=async(target:string)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;try{await rendition.display(target)}catch(err){fail(err)}finally{busy.current=false}}
+    const turn=async(direction:-1|1)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;motion=direction===1?'next':'back';try{await(direction===-1?rendition.prev():rendition.next())}catch(err){fail(err)}finally{busy.current=false}}
+    const go=async(target:string)=>{if(!rendition||disposed||busy.current)return;cancelReflow();busy.current=true;motion='jump';try{await rendition.display(target)}catch(err){fail(err)}finally{busy.current=false}}
     const gestures={surface:()=>surface.current,paper:()=>host.current?.getBoundingClientRect()||null,activity:()=>activity.current(),turn:(direction:-1|1)=>void turn(direction)}
     const detach=surface.current?attachPageGestures(surface.current,gestures):()=>{}
     controls.current={
@@ -215,7 +243,8 @@ export function EpubReader({book,data,settings,tocOpen,controls,onPosition,annot
         if(timer)clearTimeout(timer)
         if(disposed)return
         totalChapters=Math.max(1,(publication.spine.last()?.index??0)+1)
-        publication.spine.hooks.content.register((doc:Document)=>{
+        publication.spine.hooks.content.register((doc:Document,section:{index:number;linear:boolean})=>{
+          if(section.linear && !wordCounts.has(section.index)) wordCounts.set(section.index,wordIndex(doc).length)
           doc.querySelectorAll('script, iframe, frame, object, embed, form, meta[http-equiv="refresh"]').forEach(node=>node.remove())
           const head=doc.querySelector('head')
           if(head){const meta=doc.createElementNS('http://www.w3.org/1999/xhtml','meta');meta.setAttribute('http-equiv','Content-Security-Policy');meta.setAttribute('content',"default-src 'none'; img-src blob: data:; style-src 'unsafe-inline' blob: data:; font-src blob: data:; media-src blob: data:");head.insertBefore(meta,head.firstChild)}

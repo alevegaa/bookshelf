@@ -1,3 +1,4 @@
+import { combinePace, validPace, type Pace } from './pace'
 import { addActivity, changeLearning, emptyLearning, parseLearning, unlinkBook, type LearningCommand, type StudyDay } from './learning'
 import { catalogExport, exportOptions } from './catalogExport'
 import { parseSmart, resolveCollections } from './collections'
@@ -63,6 +64,9 @@ export class Library {
       }
       for (const book of state.books) {
         sanitizeMetadata(book)
+        if (book.previousReads !== undefined && (!Array.isArray(book.previousReads) || book.previousReads.length>10000 ||
+          book.previousReads.some((day:unknown)=>day!==null && !validDay(day)))) throw new Error('Historial de relecturas no válido.')
+        if (!validPace(book.pace)) delete book.pace
         if (book.studyLocation !== undefined && !validPosition(book.studyLocation,book)) {
           throw new Error('La posición de estudio no es válida.')
         }
@@ -537,13 +541,36 @@ export class Library {
       return { ...book }
     })
   }
-  update(id: string, patch: BookPatch, studying = false): Promise<Book> {
+  update(id: string, patch: BookPatch, studying = false, sample?: Pace): Promise<Book> {
     return this.queue(async () => {
       const original = this.find(id)
       if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Datos no válidos')
       // A study session has a separate position and never finishes the leisure book.
       if (studying && patch.location) patch = {location:patch.location}
       const book = { ...original }
+      if (patch.readingAction !== undefined) {
+        const action=patch.readingAction
+        if (!action || Object.keys(patch).length!==1) throw new Error('Acción de lectura no válida.')
+        const reads=[...(original.previousReads??[])]
+        if (action.type==='restart' && !studying && original.status==='Leído') {
+          reads.push(original.finishedOn??null)
+          book.status='En lectura'
+          book.progress=0
+          delete book.finishedOn
+          delete book.location
+          book.lastReadAt=Date.now()
+        } else if (action.type==='register' && validDay(action.date) && action.date<=localDay()) {
+          reads.push(action.date)
+        } else if (action.type==='remove' && Number.isSafeInteger(action.index) && action.index>=0 &&
+          action.index<reads.length && reads[action.index]===action.date) {
+          reads.splice(action.index,1)
+        } else throw new Error('Comprueba la fecha y el estado de la lectura.')
+        if (reads.length>10000) throw new Error('Se ha alcanzado el límite de lecturas de este título.')
+        if (reads.length) book.previousReads=reads
+        else delete book.previousReads
+        await this.save(this.books.map(b => b.id===id?book:b))
+        return {...book}
+      }
       editMetadata(book, patch)
       if (patch.genre !== undefined || patch.additionalGenres !== undefined) reuseGenreNames(book, genreCatalog(this.books))
       if (typeof patch.favorite === 'boolean') book.favorite = patch.favorite
@@ -587,7 +614,10 @@ export class Library {
         const saved = validPosition(position,book)
         if (saved) {
           book[key] = saved
-          if (!studying) book.lastReadAt = Date.now()
+          if (!studying) {
+            book.lastReadAt = Date.now()
+            if (sample && validPace(sample)) book.pace=combinePace(original.pace,sample)
+          }
         }
       }
       if (patch.metadataCover !== undefined) {

@@ -1,3 +1,7 @@
+import { ContentSearch } from './search/ContentSearch'
+import { ScanSearch } from 'lucide-react'
+import type { Location } from '../electron/types'
+import { paceFor } from '../electron/pace'
 import { resolveCollections } from '../electron/collections'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { House, ChartColumn, Trophy, Timer, GraduationCap, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, ListFilter, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
@@ -26,7 +30,7 @@ import { bookGenres, standardGenres } from '../electron/genres'
 
 const filters = ['Todos', 'En lectura', 'Pendiente', 'Leído', 'Favoritos'] as const
 type Filter = typeof filters[number]
-type Page = 'home' | 'library' | 'statistics' | 'achievements' | 'learn'
+type Page = 'home' | 'library' | 'statistics' | 'achievements' | 'learn' | 'search'
 const metadataTasks = new Set<string>()
 const sortStorageKey='bookshelf.library.sort'
 const loadBookSort=():BookSort=>{try{return parseBookSort(localStorage.getItem(sortStorageKey))}catch{return 'recent'}}
@@ -59,6 +63,7 @@ export default function App() {
   const [journalId,setJournalId]=useState<string>()
   const [journalPending,setJournalPending]=useState(false)
   const [selectedId, setSelectedId] = useState<string>()
+  const [consult,setConsult]=useState<Location>()
   const [readingId, setReadingId] = useState<string>()
   const [loading, setLoading] = useState(true)
   const [copies,setCopies] = useState<string[][]>([])
@@ -111,12 +116,18 @@ export default function App() {
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase()==='f'
+        && !readingId && !collectionEditor && !selectedId && !journalId && api && !importing && !removeBusy) {
+        event.preventDefault()
+        if(page==='search') document.querySelector<HTMLInputElement>('.passage-input input')?.focus()
+        else navigate('search')
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !readingId && !collectionEditor && !selectedId && !journalId) { event.preventDefault(); searchRef.current?.focus() }
       if (event.key === 'Escape' && !readingId && !collectionEditor && !selectedId && !journalId) searchRef.current?.blur()
     }
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
-  }, [readingId,collectionEditor,selectedId,journalId])
+  }, [readingId,collectionEditor,selectedId,journalId,page,importing,removeBusy,api])
 
   const genres = useMemo(() => Array.from(new Set([...standardGenres,...books.flatMap(bookGenres)])).sort((a,b) => a.localeCompare(b)), [books])
   const visible = useMemo(() => page !== 'library' ? [] : sortBooks(books.filter(book => {
@@ -212,7 +223,7 @@ export default function App() {
     setCollectionId(collection)
     setFilter(filter)
     setGenre('')
-    setQuery('')
+    if(next!=='search')setQuery('')
     window.scrollTo(0, 0)
   }
   const selectCollection = (id: string) => navigate('library', 'Todos', id)
@@ -276,6 +287,9 @@ export default function App() {
         <button title="Inicio" className={'nav-item' + (home ? ' active' : '')}
           aria-current={home ? 'page' : undefined} disabled={importing || removeBusy}
           onClick={() => navigate('home')}><House size={17}/> Inicio</button>
+        <button title="Buscar en libros" aria-label="Buscar en libros" aria-keyshortcuts="Control+Shift+F" className={'nav-item'+(page==='search'?' active':'')}
+          aria-current={page==='search'?'page':undefined} disabled={!api||loading||importing||removeBusy}
+          onClick={()=>navigate('search')}><ScanSearch size={17}/> Buscar en libros</button>
         <button title="Estadísticas" className={'nav-item' + (page === 'statistics' ? ' active' : '')}
           aria-current={page === 'statistics' ? 'page' : undefined} disabled={loading || importing || removeBusy}
           onClick={() => navigate('statistics')}><ChartColumn size={17}/> Estadísticas</button>
@@ -318,7 +332,9 @@ export default function App() {
       <div className="sidebar-bottom"><div className="storage-icon"><BookOpen size={17}/></div><div><strong>Tu biblioteca</strong><small>Almacenamiento local</small></div><span className="online-dot"/></div>
     </aside>
     <main className="main">
-      {page === 'learn' && api ? <StudyCenter api={api} books={books} reading={!!reading} study={studyBook}
+      {page==='search' && api ? <ContentSearch api={api} books={books} initial={query}
+          open={(book,location)=>{setConsult(location);startReading(book)}}/> :
+        page === 'learn' && api ? <StudyCenter api={api} books={books} reading={!!reading} study={studyBook}
           timer={openStudy} timed={timed} practice={setPractice} replace={replaceBook}/> :
         page === 'achievements' ? <Achievements snapshot={awards.snapshot} error={!api || awards.error}/> :
         page === 'statistics' ? <Statistics books={books} api={api} editBook={setSelectedId}/> : <>
@@ -372,10 +388,10 @@ export default function App() {
     {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
     {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={async patch=>{if(api)replaceBook(await api.updateBook(selected.id,patch))}} read={()=>startReading(selected)} study={()=>studyBook(selected)} timed={timed} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
     {collectionEditor&&<CollectionDialog key={collectionEditor.id??'new'} collection={collections.find(c=>c.id===collectionEditor.id)} books={books} initialIds={collectionEditor.initialIds} close={()=>setCollectionEditor(undefined)} save={saveCollection} remove={deleteCollection}/>}
-    {reading && <Reader key={reading.id} book={studying?{...reading,location:sourceMark?.location??reading.studyLocation??reading.location}:reading}
+    {reading && <Reader key={reading.id} pace={paceFor(books,reading)} consulting={!!consult} accept={()=>setConsult(undefined)} book={consult?{...reading,location:consult}:studying?{...reading,location:sourceMark?.location??reading.studyLocation??reading.location}:reading}
       openStudy={openStudy} studyBreak={studyBlocked(study.state)} studying={studying} timed={timed}
       togglePurpose={()=>timed?openStudy():setStudyReader(!studyReader)}
-      backLabel={page==='learn'?'Centro de estudio':home?'Inicio':'Biblioteca'} onClose={()=>setReadingId(undefined)} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{void update(reading.id,patch)}}/>}
+      backLabel={page==='search'?'Resultados':page==='learn'?'Centro de estudio':home?'Inicio':'Biblioteca'} onClose={()=>{setReadingId(undefined);setConsult(undefined)}} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{if(!consult||!patch.location)void update(reading.id,patch)}}/>}
     <StudyTimer timer={study}/>
     {reading && error && <div className="reader-save-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Cerrar aviso"><X size={15}/></button></div>}
   </div>

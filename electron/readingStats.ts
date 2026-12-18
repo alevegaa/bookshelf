@@ -62,11 +62,15 @@ export function parseHistory(data: unknown, books: Book[]): ReadingHistory {
   return history
 }
 
+export function finishedDates(book:Book):string[]{
+  return [...book.previousReads??[],book.finishedOn].filter((date):date is string=>!!date)
+}
+
 export function yearsWithData(books: Book[], history: ReadingHistory, today: string): number[] {
   const year = Number(today.slice(0, 4))
   const years = new Set([year, year - 1, ...Object.keys(history.goals).map(Number)])
   for (const book of books) {
-    if (book.finishedOn) years.add(Number(book.finishedOn.slice(0, 4)))
+    for (const date of finishedDates(book)) years.add(Number(date.slice(0, 4)))
     for (const day of Object.keys(history.byBook[book.id] ?? {})) years.add(Number(day.slice(0, 4)))
   }
   return [...years].filter(y => y <= year).sort((a, b) => b - a)
@@ -101,10 +105,10 @@ export function summarize(books: Book[], history: ReadingHistory, year: number, 
   let firstFinished: { title: string; date: string } | undefined
   let undated = 0, epubPages = 0
   for (const book of books) {
-    const date = book.finishedOn
-    const finished = date && date.startsWith(prefix) && date <= today
+    const datesRead = finishedDates(book).filter(date=>date.startsWith(prefix) && date<=today)
+    const finished = datesRead.length>0
     if (book.status === 'Leído' && !book.finishedOn) undated++
-    if (finished) {
+    for (const date of datesRead) {
       months[Number(date.slice(5, 7)) - 1].finished++
       if (!firstFinished || date < firstFinished.date) firstFinished = { title: book.title, date }
     }

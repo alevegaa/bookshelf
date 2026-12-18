@@ -1,3 +1,4 @@
+import type { Pace, PageMeasure } from './pace'
 import type { Learning, LearningCommand, Purpose } from './learning'
 import type { SmartFilter } from './collections'
 import type { AchievementSnapshot } from './achievements'
@@ -71,6 +72,8 @@ export interface Book extends Edition {
   addedAt: string
   lastReadAt?: number
   finishedOn?: string
+  previousReads?: (string|null)[]
+  pace?: Pace
   originalTitle?: string
   metadataScanned?: boolean
   manualMetadata?: MetadataField[]
@@ -82,6 +85,7 @@ export interface Book extends Edition {
   journal?: ReadingJournal
 }
 export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations' | 'journal'>> & Omit<Edition, 'pageCount'> & {
+  readingAction?: {type:'restart'} | {type:'register';date:string} | {type:'remove';index:number;date:string|null}
   appendQuote?: BookQuote
   finishedOn?: string | null
   pageCount?: number | null
@@ -127,7 +131,7 @@ export interface LibraryApi {
   onAchievementsChanged(listener: (state: AchievementSnapshot) => void): () => void
   getReadingHistory(): Promise<ReadingHistory>
   setReadingGoal(year: number, books: number | null): Promise<ReadingHistory>
-  showReadingPages(id: string, pages: string[]): Promise<void>
+  showReadingPages(id: string, pages: string[], info?:PageMeasure): Promise<void>
   getUpdateStatus(): Promise<UpdateStatus>
   onUpdateStatus(listener: (state: UpdateStatus) => void): () => void
   checkForUpdates(): Promise<void>

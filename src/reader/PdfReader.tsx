@@ -4,6 +4,8 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { openLocalPdf } from '../localPdf'
 import type { Annotation, Book, PageRect } from '../../electron/types'
 import { emptyControls, highlightColors } from './model'
+import { countWords, type Turn } from '../../electron/pace'
+import { pdfChapters, remainingPages } from './chapter'
 import { attachPageGestures } from './pageGestures'
 import { ReaderProgress } from './ReaderProgress'
 import type { ControlsRef, ReaderSettings, SavePosition, SearchHit, TextSelection, ReaderPageUi } from './model'
@@ -12,7 +14,7 @@ interface Props extends ReaderPageUi {
   book:Book;settings:ReaderSettings;controls:ControlsRef;onPosition:SavePosition;annotations:Annotation[];onSelection:(selection:TextSelection)=>void
 }
 type Size={width:number;height:number}
-function PdfPage({pdf,page,size,settings,annotations,onSelection,onRendered}:{pdf:PDFDocumentProxy;page:number;size:Size;settings:ReaderSettings;annotations:Annotation[];onSelection:(selection:TextSelection)=>void;onRendered:()=>void}){
+function PdfPage({pdf,page,size,settings,annotations,onSelection,onRendered}:{pdf:PDFDocumentProxy;page:number;size:Size;settings:ReaderSettings;annotations:Annotation[];onSelection:(selection:TextSelection)=>void;onRendered:(words:number)=>void}){
   const canvasRef=useRef<HTMLCanvasElement>(null)
   const textRef=useRef<HTMLDivElement>(null)
   const shell=useRef<HTMLDivElement>(null)
@@ -43,15 +45,18 @@ function PdfPage({pdf,page,size,settings,annotations,onSelection,onRendered}:{pd
         task=pdfPage.render({canvasContext:context,viewport,transform:[pixels,0,0,pixels,0,0]})
         await task.promise
         if(!active)return
-        setRendering(false);rendered.current()
+        setRendering(false)
+        let words=0
         try{
           const text=await pdfPage.getTextContent()
           if(!active)return
+          words=countWords(text.items.map(item=>'str' in item?item.str:'').join(' '))
           textContainer.style.setProperty('--scale-factor',String(viewport.scale))
           textContainer.style.setProperty('--total-scale-factor',String(viewport.scale))
           layer=new TextLayer({textContentSource:text,container:textContainer,viewport})
           await layer.render()
         }catch{/* scanned PDFs have no selectable text, canvas remains readable */}
+        if(active)rendered.current(words)
       }catch(err){if(active){setRendering(false);setError(err instanceof Error?err.message:'No se pudo dibujar la página.')}}
     }
     void draw()
@@ -107,7 +112,15 @@ export function PdfReader({book,settings,controls,onPosition,annotations,onSelec
   const spread=settings.spread&&size.width>=580
   const numPages=pdf?.numPages||1
   const pages=spread&&page<numPages?[page,page+1]:[page]
-  const readyPages=useRef(new Set<number>())
+  const readyPages=useRef(new Map<number,number>())
+  const motion=useRef<Turn>('layout')
+  const [chapters,setChapters]=useState<number[]>([])
+  useEffect(()=>{
+    if(!pdf)return
+    const abort=new AbortController()
+    void pdfChapters(pdf,abort.signal).then(result=>{if(!abort.signal.aborted)setChapters(result)}).catch(()=>{})
+    return()=>abort.abort()
+  },[pdf])
   const [ready,setReady]=useState(0)
   useEffect(()=>{
     const element=viewportRef.current
@@ -130,7 +143,7 @@ export function PdfReader({book,settings,controls,onPosition,annotations,onSelec
       turn:direction=>controls.current.next(direction)
     })
   },[controls])
-  useEffect(()=>{if(pdf)onPageInfo({current:page,total:pdf.numPages})},[pdf,page,onPageInfo])
+  useEffect(()=>{if(pdf)onPageInfo({current:page,total:pdf.numPages,...remainingPages(page,pdf.numPages,chapters)})},[pdf,page,onPageInfo,chapters])
   useEffect(()=>{
     let active=true
     const task=openLocalPdf(book.id)
@@ -140,29 +153,30 @@ export function PdfReader({book,settings,controls,onPosition,annotations,onSelec
   useEffect(()=>{
     if(!pdf)return
     controls.current={
-      next:direction=>setPage(value=>Math.min(pdf.numPages,Math.max(1,value+direction*(spread?2:1)))),
-      jump:location=>{if(location.kind==='pdf')setPage(Math.max(1,Math.min(pdf.numPages,location.page)))},
+      next:direction=>{motion.current=direction>0?'next':'back';setPage(value=>Math.min(pdf.numPages,Math.max(1,value+direction*(spread?2:1))))},
+      jump:location=>{motion.current='jump';if(location.kind==='pdf')setPage(Math.max(1,Math.min(pdf.numPages,location.page)))},
       search:(query,signal)=>searchPdf(pdf,query,signal)
     }
     return()=>{controls.current={...emptyControls}}
   },[pdf,controls,spread])
   useEffect(()=>{viewportRef.current?.scrollTo({top:0,left:0})},[page])
-  const onRendered=(p:number)=>{
+  const onRendered=(p:number,words:number)=>{
     if(readyPages.current.has(p))return
-    readyPages.current.add(p)
+    readyPages.current.set(p,words)
     setReady(n=>n+1)
   }
   useEffect(()=>{
     if(!pdf)return
-    readyPages.current=new Set([...readyPages.current].filter(p=>pages.includes(p)))
+    readyPages.current=new Map([...readyPages.current].filter(([p])=>pages.includes(p)))
     if(!pages.every(p=>readyPages.current.has(p))){onPages([]);return}
-    onPages(pages.map(String))
+    onPages(pages.map(String),{turn:motion.current,words:pages.reduce((n,p)=>n+(readyPages.current.get(p)??0),0)})
+    motion.current='layout'
     const last=Math.min(numPages,page+(spread?1:0))
     save.current({location:{kind:'pdf',page},progress:Math.round(last/numPages*100),status:last===numPages?'Leído':'En lectura'})
   },[pdf,page,spread,ready,onPages,numPages])
   return <div className="pdf-layout">
     <div ref={viewportRef} className={'pdf-viewport'+(settings.fit==='page'&&settings.pdfScale<=100?' fit-page':'')}>
-      {error?<div className="reader-message" role="alert"><h2>No se pudo leer el PDF</h2><p>{error}</p></div>:!pdf?<div className="reader-message" role="status">Cargando PDF…</div>:<div className="pdf-spread">{pages.map(p=><PdfPage key={p} pdf={pdf} page={p} size={{width:(size.width-(pages.length-1)*16)/pages.length,height:size.height}} settings={settings} annotations={annotations} onSelection={onSelection} onRendered={()=>onRendered(p)}/>)}</div>}
+      {error?<div className="reader-message" role="alert"><h2>No se pudo leer el PDF</h2><p>{error}</p></div>:!pdf?<div className="reader-message" role="status">Cargando PDF…</div>:<div className="pdf-spread">{pages.map(p=><PdfPage key={p} pdf={pdf} page={p} size={{width:(size.width-(pages.length-1)*16)/pages.length,height:size.height}} settings={settings} annotations={annotations} onSelection={onSelection} onRendered={words=>onRendered(p,words)}/>)}</div>}
     </div>
     {pdf&&!error&&<ReaderProgress progress={progress} visible={progressVisible}/>}
   </div>

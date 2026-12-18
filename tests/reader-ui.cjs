@@ -1,11 +1,11 @@
 // Run after building the renderer and creating the small, synthetic fixtures.
 // Use a disposable Electron profile, including when a developer runs this locally.
-const {app, dialog} = require('electron')
+const {app, dialog, BrowserWindow} = require('electron')
 const {mkdtempSync, readFileSync, writeFileSync} = require('node:fs')
 const {tmpdir} = require('node:os')
 const {join} = require('node:path')
 const {Library} = require('../dist-electron/library')
-const {sampleComic, cbz} = require('./comic-fixtures.cjs')
+const {sampleComic, rar4, cbz} = require('./comic-fixtures.cjs')
 const root = mkdtempSync(join(tmpdir(), 'bookshelf-ui-'))
 app.setPath('userData', root)
 app.setPath('sessionData', root)
@@ -16,8 +16,8 @@ app.requestSingleInstanceLock = () => true
 async function checkReader() {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   const find = selector => document.querySelector(selector)
-  async function until(fn, description) {
-    for (let i=0; i<160; i++) {
+  async function until(fn, description, attempts=160) {
+    for (let i=0; i<attempts; i++) {
       const match = await fn()
       if (match) return match
       await wait(50)
@@ -43,8 +43,42 @@ async function checkReader() {
   await action('Detalles')
   await until(() => find('select[aria-label="Género"]') && find('select[aria-label="Otros géneros"]'), 'genre selectors')
   await action('Cerrar')
+  await action('Buscar en libros')
+  const searchLibrary=async(query,images)=>{
+    const box=find('.content-search input[type=checkbox]')
+    if(box.checked!==images)box.click()
+    fill('.passage-input input',query)
+    await click('.passage-input .primary-btn')
+    await until(()=>find('.passage-status')?.textContent.includes('Búsqueda terminada'),query,700)
+    if(find('.passage-results details'))throw new Error('Incomplete library search for '+query)
+    return [...document.querySelectorAll('.passage')]
+  }
+  const chapters=await searchLibrary('texto de ejemplo',false)
+  if(chapters.length!==2)throw new Error('Missing EPUB sections')
+  chapters[1].click()
+  await until(()=>page()?.querySelector('h1')?.textContent==='Segunda parte' && find('.consult-banner'), 'EPUB result at its source')
+  await action('Resultados')
+  const last=await searchLibrary('segundA   PÁGINA',false)
+  if(last.length!==1)throw new Error('Missing PDF text')
+  last[0].click()
+  await until(()=>find('.reader-page-jump input')?.value==='2' && find('.textLayer span'),'preview final page')
+  await action('Resultados')
+  const images=await searchLibrary('Bosque',true)
+  if(images.length!==2 || !images.every(row=>row.textContent.includes('OCR'))) throw new Error('Local OCR did not read both comics')
+  if((await window.bookshelf.listBooks()).some(b=>b.lastReadAt||b.status!=='Pendiente'))throw new Error('Searching changed reading progress')
+  await click('button[title="Todos los libros"]')
   await action('Leer EPUB')
   await until(() => page()?.querySelector('p') && find('.reader-tools button[aria-label="Marcar esta página"]:enabled'), 'EPUB')
+  await action('Sonidos ambientales')
+  for(let n=1;n<=4;n++){
+    await click('.strip-scenes button:nth-child('+n+')')
+    if(!find('.strip-scenes button:nth-child('+n+')[aria-pressed=true]')||find('.strip-options [role=alert]')) throw new Error('Sound unavailable')
+  }
+  await click('.stop-ambience')
+  await action('Cerrar panel')
+  await action('Paso de página')
+  await click('.strip-effects button:nth-child(2)')
+  await action('Cerrar panel')
   await action('Modo de estudio')
   await until(() => find('.study-dialog[open]'), 'timer setup inside the reader')
   await click('.study-presets button:nth-child(2)')
@@ -202,6 +236,16 @@ async function checkReader() {
   await action('Marcar esta página')
   await until(async () => (await window.bookshelf.listBooks()).find(b=>b.format==='cbz').annotations?.[0]?.location.kind==='cbz', 'CBZ bookmark')
   await action('Biblioteca')
+  await click('button[title="Todos los libros"]')
+  const finishedBook=await until(()=>[...document.querySelectorAll('.book-card')].find(el=>el.querySelector('.book-title')?.textContent==='CBR'),'finished comic')
+  finishedBook.querySelector('.more-btn').click()
+  await click('.book-readings .tool-btn')
+  await until(()=>find('.comic-strip img') && find('.reader-page-jump input')?.value==='1','reread on first page')
+  await until(async()=> (await window.bookshelf.listBooks()).some(b=>b.format==='cbr'&&b.previousReads?.length===1 && b.status==='En lectura'),'preserved completion on reread')
+  await action('Biblioteca')
+  await click('button[title="Estadísticas"]')
+  await click('.stats-heading button.tool-btn')
+  await until(()=>find('.activity-history')?.textContent.includes('CBR'),'reread history')
   const settings = await until(() => [...document.querySelectorAll('.sidebar button:enabled')].find(btn=>btn.textContent.includes('Configuración')), 'settings')
   settings.click()
   await click('.theme-custom-head button')
@@ -221,8 +265,25 @@ async function start() {
   const library = new Library(join(root, 'library'))
   await library.init()
   const comic = join(root, 'fixture.cbr')
-  const {pages,archive} = sampleComic()
-  writeFileSync(comic,archive)
+  const {pages} = sampleComic()
+  // Render a real word rather than trusting an OCR mock or requiring a network.
+  await app.whenReady()
+  const keepAlive=()=>{}
+  app.on('window-all-closed',keepAlive)
+  const fixture=new BrowserWindow({show:false,webPreferences:{sandbox:true}})
+  await fixture.loadURL('about:blank')
+  const png=await fixture.webContents.executeJavaScript(`(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=760; canvas.height=270
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle='white';ctx.fillRect(0,0,760,270)
+    ctx.fillStyle='black';ctx.font='72px Arial, sans-serif';ctx.fillText('El bosque verde',66,148)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })()`)
+  fixture.destroy()
+  app.off('window-all-closed',keepAlive)
+  pages[1]=Buffer.from(png,'base64')
+  writeFileSync(comic,rar4(pages.map((page,i)=>['pages/'+(i+1)+'.png',page])))
   const zip = join(root,'fixture.cbz')
   writeFileSync(zip,await cbz(pages.map((page,i)=>['pages/'+(i+1)+'.png',page])))
   const output = join(root,'catalog-export.json')
@@ -257,7 +318,7 @@ async function start() {
         if (exported.books.length!==4 || exported.collections[0]?.bookIds.length!==1 || exported.books.some(b=>'annotations' in b)) {
           throw new Error('Unexpected public catalog contents')
         }
-        console.log('Verified separate study and reading modes, linked flashcards, spaced review, external timer, smart collections, JSON export, themes and reader UI for EPUB, PDF, CBR and CBZ. Local voices detected:', result.localVoices, 'Native speech:', result.nativeSpeech, 'Offline audio:', result.audioEvidence)
+        console.log('Verified offline content search and OCR, preview, ambience controls, rereading history, separate study and reading modes, linked flashcards, spaced review, external timer, smart collections, JSON export, themes and reader UI for EPUB, PDF, CBR and CBZ. Local voices detected:', result.localVoices, 'Native speech:', result.nativeSpeech, 'Offline audio:', result.audioEvidence)
         app.exit(0)
       } catch (error) { fail(error) }
     })
@@ -268,5 +329,5 @@ function fail(error) {
   console.error(error)
   app.exit(1)
 }
-setTimeout(() => fail(new Error('Reader UI did not finish in one minute')), 60000).unref()
+setTimeout(() => fail(new Error('Reader UI did not finish in two minutes')), 120000).unref()
 start().catch(fail)

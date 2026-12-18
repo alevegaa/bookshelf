@@ -52,7 +52,8 @@ export function measureAchievements(
   for (const book of books) {
     const key = identity(book)
     collection.add(key)
-    const done = book.status === 'Leído' && (!book.finishedOn || book.finishedOn <= today)
+    const done = (book.status === 'Leído' && (!book.finishedOn || book.finishedOn <= today)) ||
+      book.previousReads?.some(day=>!day || day<=today)
     if (done) {
       finished.add(key)
       formats.add(isComic(book.format) ? 'comic' : book.format)

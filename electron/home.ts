@@ -1,5 +1,5 @@
 import type { Book } from './types'
-import { localDay, type ReadingHistory } from './readingStats'
+import { finishedDates, localDay, type ReadingHistory } from './readingStats'
 
 export interface HomeActivity {
   book: Book
@@ -19,16 +19,15 @@ export function homeSections(books: readonly Book[], history: ReadingHistory, to
     // there's no precise position timestamp and keep ties in import order.
     let latest = book.lastReadAt ?? 0
     const days = history.byBook[book.id] ?? {}
-    let hasFinish = false
+    const completed=new Set(finishedDates(book).filter(day=>day<=today))
     for (const [day, entry] of Object.entries(days)) {
       if (day > today || (!entry.ms && !entry.pages.length)) continue
       latest = Math.max(latest, Date.parse(day + 'T00:00:00'))
-      const finished = book.finishedOn === day
-      if (finished) hasFinish = true
+      const finished = completed.delete(day)
       activity.push({ book, day, finished, pages: entry.pages.length, ms: entry.ms })
     }
-    if (book.finishedOn && book.finishedOn <= today && !hasFinish) {
-      activity.push({ book, day: book.finishedOn, finished: true, pages: 0, ms: 0 })
+    for(const day of completed){
+      activity.push({ book, day, finished: true, pages: 0, ms: 0 })
     }
     last.set(book.id, latest)
   }

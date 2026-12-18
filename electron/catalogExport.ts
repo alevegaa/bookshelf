@@ -35,7 +35,7 @@ export function catalogExport(books: Book[], collections: Collection[], reading:
       genres:bookGenres(b), pageCount:b.pageCount ?? b.comicPages, format:b.format, synopsis:b.synopsis,
       status:b.status, progress:b.progress, location:b.location, favorite:b.favorite, rating:b.journal?.rating ?? null,
       recommended:b.journal?.recommended ?? null, collections:membership.get(b.id) ?? [],
-      addedAt:b.addedAt, finishedOn:b.finishedOn, lastReadAt:b.lastReadAt ? new Date(b.lastReadAt).toISOString() : undefined,
+      addedAt:b.addedAt, finishedOn:b.finishedOn, previousReads:b.previousReads, pace:b.pace, lastReadAt:b.lastReadAt ? new Date(b.lastReadAt).toISOString() : undefined,
       readingMs:activity.reduce((sum,d)=>sum+d.ms,0), pagesRead:activity.reduce((sum,d)=>sum+d.pages.length,0),
       ...(includeNotes ? {review:b.journal?.review ?? '', quotes:b.journal?.quotes ?? [], annotations:b.annotations ?? []} : {}),
     }
