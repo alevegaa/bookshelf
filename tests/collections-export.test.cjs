@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { mkdtemp, writeFile, rm, readFile, readdir } = require('node:fs/promises')
+const { mkdtemp, writeFile, rm, readFile, readdir, realpath } = require('node:fs/promises')
 const { join } = require('node:path')
 const { tmpdir } = require('node:os')
 const { randomUUID } = require('node:crypto')
@@ -108,7 +108,9 @@ test('file export contains current memberships, statistics and optional notes bu
   await lib.recordReading(id,'2025-02-01',{ms:12345,pages:['1','2']})
   await lib.setReadingGoal(2025,12)
   const path = join(root,'export.json')
-  assert.equal(await lib.exportCatalog(path,options),path)
+  // Windows can supply an 8.3 alias for the temporary directory.
+  const exported = await lib.exportCatalog(path,options)
+  assert.equal(await realpath(exported),await realpath(path))
   const raw = await readFile(path,'utf8')
   for (const value of ['Texto privado',folder,file,'%PDF-',pdf.journal.review]) assert.ok(!raw.includes(value))
   const data = JSON.parse(raw)
