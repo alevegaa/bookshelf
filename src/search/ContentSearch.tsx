@@ -39,7 +39,7 @@ export function ContentSearch({books,api,open,initial}:{books:Book[];api:Library
     setState(old=>old&&{...old,message:'Búsqueda detenida'})
   }
   const go=async()=>{
-    if(!query.trim()||!books.length)return
+    if(busy||!query.trim()||!books.length)return
     abort.current?.abort()
     const control=new AbortController()
     abort.current=control
@@ -57,8 +57,8 @@ export function ContentSearch({books,api,open,initial}:{books:Book[];api:Library
       <form onSubmit={e=>{e.preventDefault();void go()}}>
         <div className="passage-input"><Search size={20}/><input autoFocus type="search" aria-label="Buscar en el contenido de todos los libros"
           placeholder="Escribe una palabra o una frase…" value={query} maxLength={140} onChange={e=>setQuery(e.target.value)}/>
-          {busy?<button type="button" className="tool-btn" onClick={cancel}><X size={15}/>Cancelar</button>:
-            <button type="submit" className="primary-btn" disabled={!query.trim()||!books.length}>Buscar</button>}
+          {busy?<button key="cancel" type="button" className="tool-btn" onClick={e=>{e.preventDefault();cancel()}}><X size={15}/>Cancelar</button>:
+            <button key="submit" type="submit" className="primary-btn" disabled={!query.trim()||!books.length}>Buscar</button>}
         </div>
         <label><input type="checkbox" checked={images} disabled={busy} onChange={e=>setImages(e.target.checked)}/>
           Incluir imágenes y documentos escaneados <FileScan size={16}/></label>
@@ -71,7 +71,7 @@ export function ContentSearch({books,api,open,initial}:{books:Book[];api:Library
           <span role="status">{state.message} · {state.done}/{state.total}</span>
         </div>
         {busy&&<progress value={state.done} max={state.total}/>}
-        {!!state.skipped&&<p>{state.skipped===1?'Se ha omitido':'Se han omitido'} {state.skipped} {state.skipped===1?'página o sección de imagen':'páginas o secciones de imagen'}. </p>}
+        {!!state.skipped&&<p>{state.skipped===1?'Se ha omitido':'Se han omitido'} {state.skipped} {state.skipped===1?'página o sección de imagen':'páginas o secciones de imagen'}.</p>}
         {!!state.issues.length&&<details><summary>Hubo contenido que no se pudo revisar</summary>{state.issues.map(issue=><p key={issue}>{issue}</p>)}</details>}
         {state.groups.map(group=><Results key={group.book.id} group={group} open={(book,location)=>{cancel();open(book,location)}}/>)}
         {!busy&&!count&&<p>Prueba con una frase más corta o con otra palabra.</p>}

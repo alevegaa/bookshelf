@@ -53,6 +53,10 @@ async function checkReader() {
     if(find('.passage-results details'))throw new Error('Incomplete library search for '+query)
     return [...document.querySelectorAll('.passage')]
   }
+  fill('.passage-input input','bosque')
+  await click('.passage-input .primary-btn')
+  await click('.passage-input .tool-btn')
+  await until(()=>find('.passage-input .primary-btn')&&find('.passage-status')?.textContent.includes('Búsqueda detenida'),'cancel search without submitting again')
   const chapters=await searchLibrary('texto de ejemplo',false)
   if(chapters.length!==2)throw new Error('Missing EPUB sections')
   chapters[1].click()
