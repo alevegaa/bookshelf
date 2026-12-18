@@ -26,7 +26,8 @@ interface Props {
 }
 export function ReaderSettingsPanel({format,settings,change,reset,close}:Props) {
   const [active,setActive]=useState<Setting|null>(null)
-  const available=entries.filter(item=>!('epub' in item && format!=='epub')&&!('pdf' in item && format==='epub')&&!('notComic' in item&&format==='cbr')&&!('comic' in item&&format!=='cbr')).map(item=>item.id==='theme'&&format==='cbr'?{...item,label:'Color del entorno'}:item.id==='fit'&&format==='cbr'?{...item,label:'Ajuste de página'}:item)
+  const continuous = format === 'cbr' && settings.continuous
+  const available=entries.filter(item => !continuous || (item.id !== 'direction' && item.id !== 'fit')).filter(item=>!('epub' in item && format!=='epub')&&!('pdf' in item && format==='epub')&&!('notComic' in item&&format==='cbr')&&!('comic' in item&&format!=='cbr')).map(item=>item.id==='theme'&&format==='cbr'?{...item,label:'Color del entorno'}:item.id==='fit'&&format==='cbr'?{...item,label:'Ajuste de página'}:item)
   const selected=available.find(item=>item.id===active)
   const range=(key:'lineHeight'|'margin'|'pageWidth',min:number,max:number,step:number,unit='')=><div className="setting-range">
     <output>{key==='lineHeight'?settings[key].toFixed(2).replace(/0$/,''):settings[key]+unit}</output>
@@ -61,8 +62,11 @@ export function ReaderSettingsPanel({format,settings,change,reset,close}:Props) 
         {([{id:'page',label:'Página completa'},{id:'width',label:'Al ancho'},{id:'actual',label:'Tamaño original'}] as const).map(item=><button type="button" className={'setting-option'+(settings.fit===item.id?' selected':'')} key={item.id} aria-pressed={settings.fit===item.id} onClick={()=>change({fit:item.id,pdfScale:100})}>{item.label}</button>)}
       </div>}
       {active==='spread'&&<div className="setting-options">
-        <button type="button" className={'setting-option'+(!settings.spread?' selected':'')} aria-pressed={!settings.spread} onClick={()=>change({spread:false})}><BookOpenText size={19}/> Una página</button>
-        <button type="button" className={'setting-option'+(settings.spread?' selected':'')} aria-pressed={settings.spread} onClick={()=>change({spread:true})}><Columns2 size={19}/> Doble página</button>
+        <button type="button" className={'setting-option'+(!settings.spread&&!continuous?' selected':'')} aria-pressed={!settings.spread&&!continuous} onClick={()=>change({spread:false,continuous:false})}><BookOpenText size={19}/> Una página</button>
+        <button type="button" className={'setting-option'+(settings.spread?' selected':'')} aria-pressed={settings.spread} onClick={()=>change({spread:true,continuous:false})}><Columns2 size={19}/> Doble página</button>
+        {format==='cbr'&&<button type="button" className={'setting-option'+(continuous?' selected':'')} aria-pressed={continuous}
+          onClick={()=>change({continuous:true, spread:false})}><MoveVertical size={19}/> Desplazamiento vertical continuo</button>}
+        {continuous&&<small>Usa la rueda, las flechas ↑ ↓ o Av Pág y Re Pág. Ajusta el ancho con el zoom.</small>}
       </div>}
       {active==='direction'&&<div className="setting-options"><button type="button" className={'setting-option'+(settings.direction==='rtl'?' selected':'')} aria-pressed={settings.direction==='rtl'} onClick={()=>change({direction:'rtl'})}>Derecha a izquierda (manga)</button><button type="button" className={'setting-option'+(settings.direction==='ltr'?' selected':'')} aria-pressed={settings.direction==='ltr'} onClick={()=>change({direction:'ltr'})}>Izquierda a derecha (cómic)</button></div>}
       {active==='reset'&&<div className="setting-options"><small>{format==='cbr'?'Restaura los ajustes iniciales del lector de manga.':'Restaura el fondo blanco, el papel natural y los demás valores iniciales.'}</small><button type="button" className="reader-button" onClick={()=>{reset();setActive(null)}}>Restablecer</button></div>}

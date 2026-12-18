@@ -18,6 +18,28 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Lectura y géneros en la versión 1.4.1
+
+En **Detalles del libro** elige el género principal y añade otros desde los desplegables. Con **Crear género** puedes añadir una categoría propia. La biblioteca y las estadísticas agrupan nombres que solo difieren en mayúsculas o espacios, como «misterio» y «Misterio». Al abrir tu catálogo también se unifican los nombres antiguos.
+
+- **EPUB y PDF.** Selecciona un fragmento para subrayarlo en amarillo, verde, azul o rosa y escribir una nota. La lupa busca palabras o frases en todo el libro. Los PDF escaneados necesitan una capa de texto para estas funciones.
+- **Voz en EPUB.** Pulsa el altavoz, elige una voz local y la velocidad y pulsa **Leer desde esta página**. La narración avanza por el libro y admite pausa, reanudación y parada. También puedes seleccionar un fragmento y pulsar **Leer selección**. Si la reproducción directa falla en Windows, BookShelf usa el sintetizador de .NET Framework para generar cada fragmento de audio en memoria. Si faltan voces, instala una desde los ajustes de voz de Windows y reinicia BookShelf.
+- **Diccionario en EPUB.** Selecciona una palabra y pulsa **Diccionario**, o escríbela en el panel. Al pulsar **Consultar**, se envía la palabra a [Wikcionario](https://es.wiktionary.org/) para buscar definiciones en español. Requiere conexión. Las definiciones se muestran como texto y se guardan en memoria durante la sesión. Cada resultado enlaza la entrada original de los colaboradores de Wikcionario, con licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- **Manga y cómic CBR.** En **Ajustes de lectura → Vista de página**, elige una página, doble página o desplazamiento vertical continuo. En las vistas paginadas puedes cambiar el sentido de lectura. En vertical usa la rueda, las flechas de arriba y abajo o las teclas de avance y retroceso de página. El zoom ajusta el ancho y la aplicación recuerda la página al cerrar.
+- **Todos los formatos.** Marca la página con el icono de marcador y vuelve a ella desde **Marcadores y notas**. Pulsa **F** para leer en modo concentración dentro de la ventana o **F11** para usar la pantalla completa. Vuelve con **Esc**.
+
+## Metadatos de los libros
+
+BookShelf lee primero los datos del archivo. En **Configuración → Metadatos**, activa **Completar metadatos al importar** para buscar datos que falten en [Open Library](https://openlibrary.org/). También puedes activarlo cuando importes libros por primera vez. Para los títulos que ya tienes, pulsa **Consultar** en esa misma pestaña. Se consultan en grupos de hasta diez.
+
+- **Privacidad.** La consulta automática está desactivada hasta que la actives. Se envía el ISBN o, si falta, el título y el autor disponible. El título puede proceder del nombre del archivo. Para completar la ficha y descargar la portada se usan los identificadores públicos de Open Library e Internet Archive. Tus archivos, notas, reseñas y estadísticas se quedan en el equipo.
+- **Coincidencias.** BookShelf contrasta el ISBN de la edición o busca una coincidencia clara por título y autor. Si hay varias ediciones, la consulta por título evita completar datos específicos de una edición sin identificar. Puedes usar su ISBN para precisar la búsqueda. La aplicación solicita la portada grande cuando está disponible y respeta las imágenes que elijas manualmente.
+- **Edición manual.** Pulsa los tres puntos de una portada. En **Detalles del libro** puedes modificar el título, autor, editorial, ISBN de 10 o 13 dígitos, fecha de publicación, número de páginas, géneros y sinopsis. Se admiten fechas completas o parciales, por ejemplo 2020, 2020-06 y 2020-06-15. **Guardar cambios** conserva tus correcciones aunque dejes un campo opcional en blanco.
+- **Comparar ediciones.** Abre **Buscar en Open Library**, busca por título y autor o ISBN y elige un resultado. Marca los campos que quieres cambiar, pulsa **Usar selección** y revisa la ficha antes de guardar. La búsqueda individual funciona aunque tengas desactivada la consulta automática.
+- **Biblioteca.** La búsqueda también admite ISBN y editorial. Puedes filtrar por el género principal o por los adicionales, que se tienen en cuenta al calcular los géneros más leídos. El número de páginas de la ficha es bibliográfico y no modifica el progreso del lector ni las estadísticas de páginas leídas.
+
+Las fichas y portadas se guardan en local y se incluyen en las copias de seguridad. Puedes leer, importar y editar sin conexión.
+
 ## Inicio en la versión 1.3.0
 
 Al abrir BookShelf, **Inicio** te muestra la última lectura en curso. Usa las flechas para cambiar de libro y pulsa **Continuar lectura** para volver a la posición guardada. Si aún no tienes lecturas en curso, puedes empezar un libro pendiente o volver a abrir uno terminado.
@@ -100,6 +122,8 @@ npm test
 npm run build
 ```
 
+Tras compilar, puedes probar los lectores en un perfil temporal con `npm run test:reader`. Este paso utiliza Python 3 para generar un EPUB y un PDF de ejemplo.
+
 Para generar un PDF de prueba de 420 MiB sin guardar archivos binarios en Git: `python tests/make-fixtures.py --large`.
 
 `npm run dev` muestra una vista previa de la interfaz sin acceso a los archivos. Para utilizar la biblioteca y los lectores, descarga la aplicación desde Releases.
@@ -114,6 +138,6 @@ El proceso principal controla el acceso a los archivos con IPC limitado y valida
 
 - EPUB y PDF sin DRM; EPUB de hasta 100 MB y PDF de hasta 1 GB (1024 MiB). La memoria y velocidad dependen de la complejidad del PDF, sus imágenes y páginas. Los archivos dañados o cifrados pueden no abrirse.
 - Los PDF escaneados sin capa de texto se pueden leer y marcar, pero no permiten buscar ni subrayar palabras; no hay OCR. Sus páginas conservan los colores originales del documento.
-- La extracción de metadatos depende de los campos que el archivo contiene; no se consulta Internet. La clasificación automática solo asigna géneros reconocidos.
+- La disponibilidad del texto de la sinopsis y la resolución de la portada dependen del archivo y de la edición catalogada. Si la consulta falla, puedes reintentarla o completar la ficha a mano. La clasificación automática solo asigna géneros reconocidos.
 - La búsqueda muestra hasta 200 coincidencias. Las vistas dobles dependen del espacio de lectura disponible.
 - SQLite y la firma digital del instalador quedan pendientes.

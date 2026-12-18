@@ -1,8 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, session, Menu } from 'electron'
+import { app, shell, BrowserWindow, dialog, ipcMain, session, Menu, nativeImage } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Library } from './library'
+import { WindowsSpeech } from './windowsSpeech'
+import { Dictionary } from './dictionary'
+import { OpenLibrary } from './openLibrary'
 import { registerReading } from './readingIpc'
 import { registerUpdates } from './updateIpc'
 import type { BookPatch, CollectionDraft, ExtractedMetadata } from './types'
@@ -90,7 +93,42 @@ async function start() {
     const result = await dialog.showOpenDialog(mainWindow!, { properties: ['openFile'], filters: [{name:'Imágenes',extensions:['jpg','jpeg','png','webp']}] })
     return result.canceled ? library.list().find(b=>b.id===id) : library.customCover(id, result.filePaths[0])
   })
+  const source = new OpenLibrary()
+  ipcMain.handle('metadata:search', (event, query) => { assertRenderer(event); return source.search(query) })
+  ipcMain.handle('metadata:details', (event, edition) => { assertRenderer(event); return source.details(edition) })
+  ipcMain.handle('metadata:complete', async (event, id) => {
+    assertRenderer(event)
+    const snapshot = library.metadataSnapshot(id)
+    const result = await source.automatic(snapshot)
+    if (!result) return null
+    if (result.cover) {
+      // Preserve a sharper, embedded cover. PDF previews are just the first page.
+      const size = nativeImage.createFromBuffer(Buffer.from(result.cover)).getSize()
+      if (!size.width || !size.height) delete result.cover
+      else if (snapshot.coverSource && snapshot.format !== 'pdf') {
+        const previous = await library.readCover(id)
+        if (previous) {
+          const old = nativeImage.createFromDataURL(previous).getSize()
+          if (old.width * old.height >= size.width * size.height) delete result.cover
+        }
+      }
+    }
+    return library.applyOnlineMetadata(snapshot, result)
+  })
   ipcMain.handle('library:metadata', (event, id: string, metadata: ExtractedMetadata, cover: ArrayBuffer | null, force?: boolean) => { assertRenderer(event); return library.applyMetadata(id,metadata,cover,force===true) })
+  const speech = new WindowsSpeech(join(app.isPackaged ? process.resourcesPath : __dirname, 'BookShelfSpeech.exe'))
+  ipcMain.handle('reader:voice', (event, text, name, lang) => {
+    assertRenderer(event)
+    return speech.render(text, name, lang)
+  })
+  ipcMain.handle('reader:stop-voice', event => { assertRenderer(event); speech.cancel() })
+  app.on('browser-window-created', (_event, win) => win.once('closed', () => speech.cancel()))
+  const dictionary = new Dictionary()
+  ipcMain.handle('reader:define', (event, word) => { assertRenderer(event); return dictionary.lookup(word) })
+  ipcMain.handle('reader:source', async (event, word) => {
+    assertRenderer(event)
+    await shell.openExternal(dictionary.source(word))
+  })
   ipcMain.handle('reader:fullscreen', (event, on: boolean) => { assertRenderer(event); mainWindow!.setFullScreen(on===true) })
   await registerUpdates(library, () => mainWindow, assertRenderer)
   const trackReading = registerReading(library, assertRenderer)

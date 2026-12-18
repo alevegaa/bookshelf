@@ -1,3 +1,4 @@
+import { bookGenres } from './genres'
 import type { Book } from './types'
 
 export type ReadingDay = { ms: number; pages: string[] }
@@ -120,7 +121,7 @@ export function summarize(books: Book[], history: ReadingHistory, year: number, 
     if (book.format === 'epub') epubPages += pages
     if (finished || pages || ms) {
       authors.add(book.author, pages)
-      genres.add(book.genre, pages)
+      for (const genre of bookGenres(book)) genres.add(genre, pages)
       if (!longestRead || ms > longestRead.ms || (ms === longestRead.ms && pages > longestRead.pages))
         longestRead = { book, ms, pages }
     }

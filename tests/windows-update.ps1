@@ -29,5 +29,10 @@ Copy-Item $setup $cached
 Invoke-BookShelfInstaller $cached @('--updated', '/S')
 if ((Get-FileHash $catalog).Hash -ne $before) { throw 'The catalog changed during the update.' }
 if (Test-Path (Join-Path $env:APPDATA 'BookShelf/library-before-install')) { throw 'Library moved during the update.' }
+if (-not (Test-Path (Join-Path $destination 'resources/BookShelfSpeech.exe'))) { throw 'Missing local speech helper.' }
 Write-Host "Verified silent update of BookShelf $version with the original library and custom installation directory."
 Set-Content -Path release/SHA256.txt -Value (Get-FileHash $setup -Algorithm SHA256).Hash -Encoding ascii
+
+# Exercise the compiled readers in an isolated profile on this Windows runner.
+npm run test:reader
+if ($LASTEXITCODE -ne 0) { throw 'Reader UI checks failed.' }

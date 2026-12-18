@@ -26,7 +26,28 @@ export const isBookRating = (value:unknown):value is number => typeof value==='n
 export const formatBookRating = (value:number) => value.toLocaleString('es-ES',{maximumFractionDigits:1})
 export const journalLimits = { review: 20000, quote: 4000, reference: 300, quotes: 200 } as const
 export const emptyJournal = (): ReadingJournal => ({ rating: null, recommended: null, review: '', quotes: [] })
-export interface Book {
+export interface Edition {
+  isbn?: string
+  publisher?: string
+  publicationDate?: string
+  pageCount?: number
+  synopsis?: string
+  additionalGenres?: string[]
+}
+export type MetadataField = keyof Edition | 'title' | 'author' | 'genre'
+export type MetadataQuery = { isbn: string } | { title: string; author?: string }
+export interface MetadataMatch extends Edition {
+  edition: string
+  title: string
+  author?: string
+  genre?: string
+  editions: number
+}
+export interface MetadataResult extends MetadataMatch {
+  cover?: ArrayBuffer
+  partial?: boolean
+}
+export interface Book extends Edition {
   id: string
   title: string
   author: string
@@ -41,15 +62,27 @@ export interface Book {
   finishedOn?: string
   originalTitle?: string
   metadataScanned?: boolean
-  coverSource?: 'automatic' | 'custom'
+  manualMetadata?: MetadataField[]
+  openLibraryId?: string
+  coverSource?: 'automatic' | 'custom' | 'openlibrary'
   coverVersion?: number
   comicPages?: number
   annotations?: Annotation[]
   journal?: ReadingJournal
 }
-export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations' | 'journal'>> & { appendQuote?: BookQuote; finishedOn?: string | null }
-export interface ExtractedMetadata { title?: string; author?: string; subjects?: string[] }
+export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations' | 'journal'>> & Omit<Edition, 'pageCount'> & {
+  appendQuote?: BookQuote
+  finishedOn?: string | null
+  pageCount?: number | null
+  metadataCover?: ArrayBuffer
+  openLibraryId?: string
+}
+export interface ExtractedMetadata extends Edition { title?: string; author?: string; subjects?: string[] }
 export interface ImportResult { books: Book[]; collections: Collection[]; errors: string[] }
+export interface DictionaryEntry {
+  word: string
+  meanings: { category: string; definition: string }[]
+}
 export interface ComicPage { bytes: ArrayBuffer; mime: string }
 export interface Collection { id: string; name: string; bookIds: string[] }
 export interface CollectionDraft { name: string; bookIds: string[] }
@@ -90,6 +123,13 @@ export interface LibraryApi {
   updateBook(id: string, patch: BookPatch): Promise<Book>
   readCover(id: string): Promise<string | null>
   chooseCover(id: string): Promise<Book>
+  searchMetadata(query: MetadataQuery): Promise<MetadataMatch[]>
+  metadataDetails(edition: string): Promise<MetadataResult>
+  completeMetadata(id: string): Promise<Book | null>
   applyMetadata(id: string, metadata: ExtractedMetadata, cover: ArrayBuffer | null, force?: boolean): Promise<Book>
+  renderVoice?(text: string, name: string, lang: string): Promise<ArrayBuffer>
+  cancelVoice?(): Promise<void>
+  defineWord(word: string): Promise<DictionaryEntry>
+  openDictionarySource(word: string): Promise<void>
   setFullScreen(on: boolean): Promise<void>
 }

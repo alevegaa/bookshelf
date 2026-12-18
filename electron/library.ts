@@ -4,7 +4,9 @@ import { basename, extname, join, relative, isAbsolute, sep, dirname } from 'nod
 import { cp, copyFile, lstat, realpath, mkdir, open, readFile, rename, stat, unlink, writeFile, rm } from 'node:fs/promises'
 import type { Annotation, Book, BookPatch, BookQuote, ReadingJournal, Collection, CollectionDraft, ComicPage, DeleteBookResult, ExtractedMetadata, Format, ImportResult, Location, MarkLocation } from './types'
 import { journalLimits, emptyJournal, isBookRating } from './types'
-import { detectGenre } from './genres'
+import { detectGenres, genreCatalog, reuseGenreNames } from './genres'
+import { editMetadata, fillMetadata, findISBN, sanitizeMetadata } from './metadata'
+import type { MetadataResult } from './types'
 import { comicImageMime, extractComic, isRar, MAX_COMIC_BYTES, MAX_COMIC_PAGE_BYTES } from './comic'
 import { emptyHistory, localDay, parseHistory, validDay, validGoal, validPage, type ReadingDay, type ReadingHistory } from './readingStats'
 
@@ -45,11 +47,14 @@ export class Library {
         throw new Error('Fecha de finalización no válida.')
       }
       for (const book of state.books) {
+        sanitizeMetadata(book)
         if (book.lastReadAt === undefined) continue
         if (!Number.isSafeInteger(book.lastReadAt) || book.lastReadAt < 1 || isNaN(new Date(book.lastReadAt).getTime())) {
           delete book.lastReadAt
         }
       }
+      const names = genreCatalog(state.books)
+      for (const book of state.books) reuseGenreNames(book, names)
       this.reading = parseHistory(state.reading, state.books)
       this.books = state.books as Book[]
       this.collections = (state.collections as Collection[]).map(c => ({ ...c, bookIds: [...new Set(c.bookIds)].filter(id => known.has(id)) }))
@@ -363,7 +368,7 @@ export class Library {
     } finally { await handle.close() }
   }
   private coverFile(book: Book) { return join(this.root, 'covers', book.id + '.cover') }
-  private async writeCover(book: Book, bytes: Buffer, source: 'automatic' | 'custom') {
+  private async writeCover(book: Book, bytes: Buffer, source: NonNullable<Book['coverSource']>) {
     if (bytes.length > 10 * 1024 * 1024 || !imageMime(bytes)) throw new Error('Elige una imagen JPG, PNG o WebP de hasta 10 MB.')
     const path = this.coverFile(book)
     await writeFile(path + '.tmp', bytes)
@@ -400,10 +405,12 @@ export class Library {
       const title = typeof metadata?.title === 'string' ? metadata.title.trim().slice(0, 300) : ''
       const author = typeof metadata?.author === 'string' ? metadata.author.trim().slice(0, 300) : ''
       // Keep user-edited metadata. Existing titles resembling filenames can be improved.
-      if (title && (force || book.title === book.originalTitle || (!book.originalTitle && /_/.test(book.title)))) book.title = title
-      if (author && (force || book.author === 'Autor desconocido' || !book.author)) book.author = author
-      const genre = detectGenre(Array.isArray(metadata?.subjects) ? metadata.subjects.slice(0, 100) : [])
-      if (genre && book.genre === 'Sin categoría') book.genre = genre
+      if (title && (force || (!book.manualMetadata?.includes('title') &&
+        (book.title === book.originalTitle || (!book.originalTitle && /_/.test(book.title)))))) book.title = title
+      if (author && (force || (!book.manualMetadata?.includes('author') && (!book.author || book.author === 'Autor desconocido')))) book.author = author
+      const genres = detectGenres(Array.isArray(metadata?.subjects) ? metadata.subjects : [])
+      const code = findISBN(metadata?.isbn, book.originalTitle)
+      fillMetadata(book, { ...metadata, isbn: code }, genres, force)
       if (cover instanceof ArrayBuffer && cover.byteLength <= 10 * 1024 * 1024 && (book.coverSource !== 'custom' || force)) {
         const bytes = Buffer.from(cover)
         if (imageMime(bytes) && bytes.length <= 10 * 1024 * 1024) await this.writeCover(book, bytes, 'automatic')
@@ -413,15 +420,36 @@ export class Library {
       return { ...book }
     })
   }
+  metadataSnapshot(id: string): Book {
+    return { ...this.find(id) }
+  }
+  // Resolve online requests outside the write queue. Merge into the newest book
+  // so edits, reading progress and cover choices made during the lookup survive.
+  applyOnlineMetadata(snapshot: Book, result: MetadataResult): Promise<Book | null> {
+    return this.queue(async () => {
+      const current = this.books.find(b => b.id === snapshot.id)
+      if (!current || current.title !== snapshot.title || current.author !== snapshot.author ||
+          current.isbn !== snapshot.isbn || current.openLibraryId !== snapshot.openLibraryId) return null
+      const book = { ...current }
+      if (!book.manualMetadata?.includes('title') && book.title === book.originalTitle && result.title) book.title = result.title
+      if (!book.manualMetadata?.includes('author') && result.author && book.author === 'Autor desconocido') book.author = result.author
+      const genres = result.genre ? [result.genre, ...(result.additionalGenres ?? [])] : []
+      fillMetadata(book, result, genres)
+      if (result.cover && book.coverSource !== 'custom' && book.coverVersion === snapshot.coverVersion) {
+        await this.writeCover(book, Buffer.from(result.cover), 'openlibrary')
+      }
+      book.openLibraryId = result.edition
+      await this.save(this.books.map(b => b.id === book.id ? book : b))
+      return { ...book }
+    })
+  }
   update(id: string, patch: BookPatch): Promise<Book> {
     return this.queue(async () => {
       const original = this.find(id)
       if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Datos no válidos')
       const book = { ...original }
-      for (const key of ['title', 'author', 'genre'] as const) {
-        const value = patch[key]
-        if (typeof value === 'string' && value.trim()) book[key] = value.trim().slice(0, 300)
-      }
+      editMetadata(book, patch)
+      if (patch.genre !== undefined || patch.additionalGenres !== undefined) reuseGenreNames(book, genreCatalog(this.books))
       if (typeof patch.favorite === 'boolean') book.favorite = patch.favorite
       if (typeof patch.progress === 'number' && Number.isFinite(patch.progress)) {
         book.progress = Math.max(0, Math.min(100, Math.round(patch.progress)))
@@ -464,6 +492,10 @@ export class Library {
         if (position.kind === 'epub' && typeof position.cfi === 'string' && position.cfi.startsWith('epubcfi(') && position.cfi.length <= 8192) book.location = { kind: 'epub', cfi: position.cfi }
         // Only a valid, rendered position can move a title to the front of Home.
         if (book.location !== original.location) book.lastReadAt = Date.now()
+      }
+      if (patch.metadataCover !== undefined) {
+        if (!(patch.metadataCover instanceof ArrayBuffer)) throw new Error('Portada no válida.')
+        await this.writeCover(book, Buffer.from(patch.metadataCover), 'custom')
       }
       await this.save(this.books.map(b => b.id === id ? book : b))
       return { ...book }

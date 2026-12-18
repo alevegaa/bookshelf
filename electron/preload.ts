@@ -32,7 +32,16 @@ const api: LibraryApi = {
   updateBook: (id, patch) => ipcRenderer.invoke('library:update', id, patch),
   readCover: id => ipcRenderer.invoke('library:cover', id),
   chooseCover: id => ipcRenderer.invoke('library:choose-cover', id),
+  searchMetadata: query => ipcRenderer.invoke('metadata:search', query),
+  metadataDetails: edition => ipcRenderer.invoke('metadata:details', edition),
+  completeMetadata: id => ipcRenderer.invoke('metadata:complete', id),
   applyMetadata: (id, metadata, cover, force) => ipcRenderer.invoke('library:metadata', id, metadata, cover, force),
+  ...(process.platform === 'win32' && {
+    renderVoice: (text: string, name: string, lang: string) => ipcRenderer.invoke('reader:voice', text, name, lang),
+    cancelVoice: () => ipcRenderer.invoke('reader:stop-voice')
+  }),
+  defineWord: word => ipcRenderer.invoke('reader:define', word),
+  openDictionarySource: word => ipcRenderer.invoke('reader:source', word),
   setFullScreen: on => ipcRenderer.invoke('reader:fullscreen', on)
 }
 contextBridge.exposeInMainWorld('bookshelf', api)

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Book } from '../../electron/types'
+import { stripIndex, stripOffsets } from '../../electron/readerTools'
 import { emptyControls } from './model'
 import type { ControlsRef, ReaderSettings, SavePosition, ReaderPageUi } from './model'
 import { attachPageGestures } from './pageGestures'
@@ -9,7 +10,7 @@ interface Props extends ReaderPageUi {
   book:Book;settings:ReaderSettings;controls:ControlsRef;onPosition:SavePosition
 }
 type Size={width:number;height:number}
-function ComicImage({id,page,size,settings,onReady}:{id:string;page:number;size:Size;settings:ReaderSettings;onReady:(page:number)=>void}){
+function ComicImage({id,page,size,settings,onReady,onVisible}:{id:string;page:number;size:Size;settings:ReaderSettings;onReady:(page:number,ratio:number)=>void;onVisible?:(page:number)=>void}){
   const [image,setImage]=useState<{url:string;width:number;height:number}>()
   const [error,setError]=useState('')
   const ready=useRef(onReady);ready.current=onReady
@@ -27,19 +28,28 @@ function ComicImage({id,page,size,settings,onReady}:{id:string;page:number;size:
         if(!active)return
         if(!img.naturalWidth||!img.naturalHeight)throw new Error('Imagen no válida')
         setImage({url,width:img.naturalWidth,height:img.naturalHeight})
-        ready.current(page)
+        ready.current(page,img.naturalHeight/img.naturalWidth)
       }catch(err){if(active)setError(err instanceof Error?err.message:'No se pudo leer la página.')}
     }
     void load()
     return()=>{active=false;if(url)URL.revokeObjectURL(url)}
   },[id,page])
+  useEffect(() => {
+    if (image && onVisible) onVisible(page)
+  }, [image, onVisible, page])
   if(error)return <div className="reader-message comic-page-error" role="alert">Página {page}: {error}</div>
   if(!image)return <div className="reader-message comic-page-loading" role="status">Cargando página {page}…</div>
+  if (settings.continuous) return <img className="comic-page" src={image.url} alt={'Página '+page} draggable={false}/>
   const fit=settings.fit==='actual'?1:settings.fit==='width'?size.width/image.width:Math.min(size.width/image.width,size.height/image.height)
   const scale=Math.max(.001,fit*settings.pdfScale/100)
   return <img className="comic-page" src={image.url} alt={'Página '+page} draggable={false} style={{width:Math.max(1,Math.floor(image.width*scale)),height:Math.max(1,Math.floor(image.height*scale))}}/>
 }
-export function ComicReader({book,settings,controls,onPosition,progress,progressVisible,onActivity,onPageInfo,onPages}:Props){
+export function ComicReader(props: Props) {
+  return props.settings.continuous && props.book.comicPages
+    ? <VerticalComicReader {...props}/> : <PagedComicReader {...props}/>
+}
+
+function PagedComicReader({book,settings,controls,onPosition,progress,progressVisible,onActivity,onPageInfo,onPages}:Props){
   const total=book.comicPages||0
   const initial=book.location?.kind==='cbr'?book.location.page:1
   const [page,setPage]=useState(Math.max(1,Math.min(initial,total)))
@@ -106,5 +116,93 @@ export function ComicReader({book,settings,controls,onPosition,progress,progress
       {!total?<div className="reader-message" role="alert">Este cómic no contiene páginas disponibles.</div>:<div className="comic-spread">{order.map(p=><ComicImage key={p} id={book.id} page={p} size={{width:Math.max(1,(size.width-(pages.length-1)*8)/pages.length),height:size.height}} settings={settings} onReady={ready}/>)}</div>}
     </div>
     {!!total&&<ReaderProgress progress={progress} visible={progressVisible}/>}
+  </div>
+}
+
+function VerticalComicReader({book, settings, controls, onPosition, onPageInfo, onPages, progress, progressVisible, onActivity}: Props) {
+  const total = book.comicPages!
+  const initial = book.location?.kind === 'cbr' ? book.location.page : 1
+  const [anchor, setAnchor] = useState({index: Math.max(0, Math.min(total, initial) - 1), fraction: 0})
+  const [size, setSize] = useState<Size>({width:720, height:700})
+  const [ratios, setRatios] = useState(new Map<number, number>())
+  const [decodedPage, setDecodedPage] = useState(0)
+  const viewport = useRef<HTMLDivElement>(null)
+  const save = useRef(onPosition)
+  save.current = onPosition
+  const width = Math.round(Math.max(100, Math.min(size.width - 24, 860)) * settings.pdfScale / 100)
+  const starts = useMemo(() => stripOffsets(total, width, size.height, ratios), [total, width, size.height, ratios])
+  const first = anchor.index
+  const rowHeight = starts[first + 1] - starts[first]
+  const top = starts[first] + anchor.fraction * rowHeight
+  const current = stripIndex(starts, top + Math.min(size.height / 4, rowHeight / 2)) + 1
+  const from = Math.max(0, first - 1)
+  const to = Math.min(total - 1, stripIndex(starts, top + size.height) + 1)
+  const height = Math.max(starts[total], starts[total - 1] + size.height)
+
+  useLayoutEffect(() => {
+    const el = viewport.current!
+    const resize = () => setSize({width: el.clientWidth, height: el.clientHeight})
+    resize()
+    const observer = new ResizeObserver(resize)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Keep the same point in the top page when an earlier image decodes or the
+  // window changes size. A normal wheel event must never reset momentum.
+  useLayoutEffect(() => {
+    const el = viewport.current!
+    if (Math.abs(el.scrollTop - top) > 0.5) el.scrollTop = top
+  }, [top])
+  const scroll = () => {
+    const y = viewport.current!.scrollTop
+    const index = stripIndex(starts, y)
+    setAnchor({index, fraction: (y - starts[index]) / (starts[index + 1] - starts[index])})
+    onActivity()
+  }
+  const measure = (page: number, ratio: number) => {
+    setRatios(prev => prev.get(page - 1) === ratio ? prev : new Map(prev).set(page - 1, ratio))
+  }
+  useEffect(() => {
+    const jump = (page: number) => {
+      if (Number.isSafeInteger(page)) setAnchor({index: Math.max(0, Math.min(total, page) - 1), fraction: 0})
+    }
+    controls.current = {
+      ...emptyControls,
+      jump: location => { if (location.kind === 'cbr') jump(location.page) },
+      next: direction => jump(current + direction),
+      scroll: key => {
+        if (key === 'Home') return jump(1)
+        if (key === 'End') return jump(total)
+        const distance = key.startsWith('Page') ? size.height * .85 : 72
+        viewport.current?.scrollBy(0, key.endsWith('Up') ? -distance : distance)
+      }
+    }
+    return () => { controls.current = {...emptyControls} }
+  }, [controls, current, total, size.height])
+
+  useEffect(() => {
+    onPageInfo({current, total})
+    if (current !== decodedPage) { onPages([]); return }
+    onPages([String(current)])
+    save.current({location:{kind:'cbr', page:current}, progress:Math.round(current / total * 100),
+      status:current === total ? 'Leído' : 'En lectura'})
+  }, [current, decodedPage, total, onPageInfo, onPages])
+
+  return <div className="comic-layout">
+    <div className="comic-viewport comic-vertical" ref={viewport} onScroll={scroll} onPointerMove={onActivity}
+      tabIndex={0} role="region" aria-label="Lectura vertical continua">
+      <div className="comic-strip" style={{width, height}}>
+        {Array.from({length:to - from + 1}, (_, offset) => {
+          const index = offset + from
+          const page = index + 1
+          return <div key={page} className="strip-sheet" style={{top:starts[index], height:starts[index + 1] - starts[index] - 6}}>
+            <ComicImage id={book.id} page={page} size={size} settings={settings} onReady={measure}
+              onVisible={current === page ? setDecodedPage : undefined}/>
+          </div>
+        })}
+      </div>
+    </div>
+    <ReaderProgress progress={progress} visible={progressVisible}/>
   </div>
 }

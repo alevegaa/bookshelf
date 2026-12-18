@@ -5,15 +5,19 @@ export type Texture = 'paper'|'grain'|'smooth'
 export type Font = 'original'|'serif'|'sans'|'mono'
 export type Fit = 'page'|'width'|'actual'
 export interface ReaderSettings {
-  theme:Theme; texture:Texture; epubScale:number; pdfScale:number; font:Font; lineHeight:number; margin:number; pageWidth:number; spread:boolean; fit:Fit; direction:'rtl'|'ltr'
+  theme:Theme; texture:Texture; epubScale:number; pdfScale:number; font:Font; lineHeight:number; margin:number; pageWidth:number; continuous:boolean; spread:boolean; fit:Fit; direction:'rtl'|'ltr'
 }
-export const defaults: ReaderSettings = {theme:'light',texture:'paper',epubScale:110,pdfScale:100,font:'original',lineHeight:1.55,margin:24,pageWidth:820,spread:false,fit:'page',direction:'rtl'}
+export const defaults: ReaderSettings = {theme:'light',texture:'paper',epubScale:110,pdfScale:100,font:'original',lineHeight:1.55,margin:24,pageWidth:820,continuous:false,spread:false,fit:'page',direction:'rtl'}
 export interface TextSelection {location:MarkLocation;text:string}
 export interface SearchHit {location:Location;text:string;label:string}
 export interface PageInfo { current:number;total:number;chapter?:boolean }
 export interface ReaderPageUi { onPages:(pages:string[])=>void; progress:number; progressVisible:boolean; onActivity:()=>void; onPageInfo:(info:PageInfo)=>void }
 export type SavePosition = (patch:BookPatch)=>void
+export interface SpokenPage { key:string; text:string; atEnd:boolean }
 export interface ReaderControls {
+  readPage?(): SpokenPage | undefined
+  pageKey?(): string | undefined
+  scroll?(key:string):void
   next(direction:-1|1):void
   jump(location:Location):void
   search(query:string,signal:AbortSignal):Promise<SearchHit[]>

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Download, HardDrive, Palette, RefreshCw, Settings2, Upload, X } from 'lucide-react'
+import { Download, Globe2, HardDrive, Palette, RefreshCw, Settings2, Upload, X } from 'lucide-react'
 import type { LibraryApi, UpdateStatus } from '../electron/types'
+import { MetadataSettings, type useOnlineMetadata } from './OnlineMetadata'
 import { UpdatesPanel } from './UpdatesPanel'
 import { libraryThemes, type useLibraryTheme } from './libraryTheme'
 import './settings.css'
 
 const tabs = [
   { id: 'appearance', label: 'Apariencia', icon: Palette },
+  { id: 'metadata', label: 'Metadatos', icon: Globe2 },
   { id: 'backups', label: 'Copias de seguridad', icon: HardDrive },
   { id: 'updates', label: 'Actualizaciones', icon: RefreshCw }
 ] as const
@@ -15,12 +17,13 @@ type Tab = typeof tabs[number]['id']
 
 interface SettingsProps {
   api: LibraryApi
+  online: ReturnType<typeof useOnlineMetadata>
   updates?: UpdateStatus
   appearance: ReturnType<typeof useLibraryTheme>
   close: () => void
 }
 
-export function SettingsDialog({ api, updates, appearance, close }: SettingsProps) {
+export function SettingsDialog({ api, online, updates, appearance, close }: SettingsProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [tab, setTab] = useState<Tab>(updates?.phase === 'ready' ? 'updates' : 'appearance')
   const [version, setVersion] = useState('…')
@@ -118,9 +121,12 @@ export function SettingsDialog({ api, updates, appearance, close }: SettingsProp
         {appearance.saveError && <p role="alert" className="dialog-error">No se pudo guardar el tema. Se aplicará solo durante esta sesión.</p>}
       </section>
 
+      <section role="tabpanel" id="panel-metadata" aria-labelledby="tab-metadata" hidden={tab !== 'metadata'}>
+        <MetadataSettings online={online}/>
+      </section>
       <section role="tabpanel" id="panel-backups" aria-labelledby="tab-backups" hidden={tab !== 'backups'}>
         <h3>Guardar una copia</h3>
-        <p>Exporta libros, portadas, colecciones, progreso, anotaciones, estadísticas y objetivos a una carpeta de tu elección. La copia no está cifrada.</p>
+        <p>Exporta libros, metadatos, portadas, colecciones, progreso, anotaciones, estadísticas y objetivos a una carpeta de tu elección. La copia no está cifrada.</p>
         <button className="primary-btn" disabled={busy} onClick={() => void runBackup('export')}>
           <Download size={16}/> {operation === 'export' ? 'Creando copia…' : 'Crear copia de seguridad'}
         </button>

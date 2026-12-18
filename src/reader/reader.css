@@ -155,3 +155,45 @@ html:has(.reader-shell), body:has(.reader-shell) {
 .marks-compose .save-quote-btn{display:flex;width:100%;justify-content:center;font-size:12px;margin-top:6px}
 .quote-feedback{display:block;color:#a5d6b6;font-size:11px;line-height:1.4;padding:3px 0;overflow-wrap:anywhere}
 .quote-feedback.error{color:#ffbfc3}
+.comic-viewport.comic-vertical {padding: 0; overflow-anchor: none; scrollbar-gutter: stable both-edges}
+.comic-strip {position: relative; margin-inline: auto}
+.strip-sheet {position: absolute; inset-inline: 0; display: flex; background: #0000000a}
+.strip-sheet .comic-page {width: 100%; height: 100%; box-shadow: none}
+
+.focus-exit {opacity: 0; pointer-events: none; transition: opacity .18s}
+.focus-exit.visible, .focus-exit:focus-visible {opacity: .94; pointer-events: auto}
+.reader-focus .reader-progress-float {display: none}
+.reader-heading small {overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+.voice-indicator {font-size: 11px}
+.narration-popover {
+  position: absolute; z-index: 10; top: 14px; right: 20px; width: 325px; max-height: calc(100% - 28px);
+  overflow: auto; padding: 18px; border-radius: 14px; border: 1px solid #3a4657;
+  background: #19222e; color: #e8edf5; box-shadow: 0 10px 32px #0005;
+}
+.narration-popover label {display: block; margin-top: 12px; color: #c2cbd8; font-size: 12px}
+.narration-popover select {
+  display: block; width: 100%; margin-top: 5px; background: #111923; border: 1px solid #354151;
+  color: #e0e5ed; border-radius: 7px; padding: 9px; font-size: 13px;
+}
+.narration-popover blockquote {margin: 14px 0 0; padding-left: 12px; border-left: 2px solid var(--accent); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere}
+.narration-actions {display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px}
+.narration-actions button {flex-grow: 1; font-size: 12px}
+.narration-actions button:first-child, .dictionary-panel .reader-search-form button, .selection-tools button.reader-button {
+  background: #303e51; color: #f0f3f8; border: 1px solid #43546b; text-align: center;
+}
+.narration-actions button:hover, .dictionary-panel button:hover, .selection-tools button.reader-button:hover {background: #415471}
+.narration-popover p, .dictionary-panel p {font-size: 12px; line-height: 1.55; color: #acbbcd; margin: 12px 0 0}
+.dictionary-panel .setting-heading {margin: 0 6px 6px 12px}
+.dictionary-panel .setting-heading h3 {margin: 0}
+.dictionary-panel .setting-heading button {display: grid; width: auto; padding: 5px}
+.dictionary-panel p {margin: 0; padding: 0 7px}
+.dictionary-panel .reader-search-form {font-size: 13px}
+.dictionary-panel .reader-search-form button:disabled {opacity: .55}
+.dictionary-results {margin: 4px 7px; padding-top: 14px; border-top: 1px solid #374456; overflow-wrap: anywhere}
+.dictionary-results strong {display: block; font-size: 21px; margin-bottom: 8px; color: #f1f3f6}
+.dictionary-results ol {padding-left: 22px; font-size: 13px; line-height: 1.55}
+.dictionary-results li {margin-bottom: 14px}
+.dictionary-results li::marker {color: #acbbcd}
+.dictionary-results small {display: block; color: var(--accent); font-weight: 600; margin-bottom: 4px}
+.dictionary-results button.dictionary-source {display: flex; align-items: center; gap: 7px; font-size: 12px; color: #b7c9de}
+.saved-mark {flex-shrink: 0}
