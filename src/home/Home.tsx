@@ -185,7 +185,7 @@ export const Home = memo(function Home(props: Props) {
         <div className="feature-copy">
           <h2>Tu primer libro</h2>
           <h3>Empieza tu biblioteca</h3>
-          <p>Importa tus archivos EPUB, PDF o CBR y empieza a leer en este equipo.</p>
+          <p>Importa tus archivos EPUB, PDF, CBR o CBZ y empieza a leer en este equipo.</p>
           <button className="primary-btn" disabled={!api || importing} onClick={addBooks}>
             <Plus size={16}/>{importing ? 'Importando…' : 'Añadir libros'}
           </button>

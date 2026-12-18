@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Download, Globe2, HardDrive, Palette, RefreshCw, Settings2, Upload, X } from 'lucide-react'
-import type { LibraryApi, UpdateStatus } from '../electron/types'
+import { FileDown, Download, Globe2, HardDrive, Palette, RefreshCw, Settings2, Upload, X } from 'lucide-react'
+import type { ExportOptions, LibraryApi, UpdateStatus } from '../electron/types'
 import { MetadataSettings, type useOnlineMetadata } from './OnlineMetadata'
 import { UpdatesPanel } from './UpdatesPanel'
-import { libraryThemes, type useLibraryTheme } from './libraryTheme'
+import { ThemePicker } from './ThemePicker'
+import type { useLibraryTheme } from './libraryTheme'
 import './settings.css'
 
 const tabs = [
   { id: 'appearance', label: 'Apariencia', icon: Palette },
   { id: 'metadata', label: 'Metadatos', icon: Globe2 },
+  { id: 'export', label: 'Exportar', icon: FileDown },
   { id: 'backups', label: 'Copias de seguridad', icon: HardDrive },
   { id: 'updates', label: 'Actualizaciones', icon: RefreshCw }
 ] as const
@@ -27,7 +29,9 @@ export function SettingsDialog({ api, online, updates, appearance, close }: Sett
   const dialog = useRef<HTMLDialogElement>(null)
   const [tab, setTab] = useState<Tab>(updates?.phase === 'ready' ? 'updates' : 'appearance')
   const [version, setVersion] = useState('…')
-  const [operation, setOperation] = useState<'export' | 'restore' | null>(null)
+  const [operation, setOperation] = useState<'catalog' | 'export' | 'restore' | null>(null)
+  const [options,setOptions] = useState<ExportOptions>({format:'csv',separator:';',includeNotes:false})
+  const [catalogResult,setCatalogResult] = useState<{path?:string;error?:string}>({})
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const busy = operation !== null || updates?.phase === 'installing'
@@ -57,6 +61,16 @@ export function SettingsDialog({ api, online, updates, appearance, close }: Sett
     event.currentTarget.querySelectorAll('button')[next].focus()
   }
 
+  async function saveCatalog() {
+    setOperation('catalog')
+    setCatalogResult({})
+    try {
+      const path = await api.exportCatalog(options)
+      if (path) setCatalogResult({path})
+    } catch (err) {
+      setCatalogResult({error:err instanceof Error ? err.message : 'No se pudo exportar la biblioteca.'})
+    } finally { setOperation(null) }
+  }
   async function runBackup(action: 'export' | 'restore') {
     setOperation(action)
     setError('')
@@ -99,30 +113,36 @@ export function SettingsDialog({ api, online, updates, appearance, close }: Sett
       </div>
 
       <section role="tabpanel" id="panel-appearance" aria-labelledby="tab-appearance" hidden={tab !== 'appearance'}>
-        <fieldset>
-          <legend>Tema de la biblioteca</legend>
-          <div className="theme-cards">
-            {libraryThemes.map(({ id, label }) =>
-              <label key={id} className="theme-card">
-                <span className="library-preview" data-library-theme={id} aria-hidden="true">
-                  <span className="preview-sidebar"/>
-                  <span className="preview-books"><i/><i/><i/></span>
-                </span>
-                <span className="theme-caption">
-                  <input type="radio" name="library-theme" value={id} checked={appearance.theme === id}
-                    onChange={() => appearance.changeTheme(id)}/>
-                  {label}
-                </span>
-              </label>
-            )}
-          </div>
-        </fieldset>
-        <p>El tema de las páginas se ajusta por separado en el lector.</p>
-        {appearance.saveError && <p role="alert" className="dialog-error">No se pudo guardar el tema. Se aplicará solo durante esta sesión.</p>}
+        <ThemePicker appearance={appearance}/>
       </section>
 
       <section role="tabpanel" id="panel-metadata" aria-labelledby="tab-metadata" hidden={tab !== 'metadata'}>
         <MetadataSettings online={online}/>
+      </section>
+      <section role="tabpanel" id="panel-export" aria-labelledby="tab-export" hidden={tab !== 'export'}>
+        <h3>Exportar biblioteca</h3>
+        <p>Guarda las fichas, colecciones, valoraciones y datos de lectura. Para copiar también los archivos de los libros y las portadas, usa Copias de seguridad.</p>
+        <fieldset className="export-options" disabled={busy} onChange={()=>setCatalogResult({})}>
+          <div className="export-formats">
+            {(['csv','json'] as const).map(format=><label key={format}>
+              <input type="radio" name="export-format" checked={options.format===format} aria-label={format.toUpperCase()}
+                onChange={()=>setOptions({...options,format})}/>
+              <strong>{format.toUpperCase()}</strong>
+              <small>{format==='csv' ? 'Una fila por libro para Excel o Sheets.' : 'Incluye filtros, historial diario, objetivos y logros.'}</small>
+            </label>)}
+          </div>
+          {options.format==='csv' && <label className="export-separator">Separador de columnas
+            <select value={options.separator} onChange={e=>setOptions({...options,separator:e.target.value===';'?';':','})}>
+              <option value=";">Punto y coma (Excel en español)</option><option value=",">Coma</option>
+            </select>
+          </label>}
+          <label className="export-private"><input type="checkbox" checked={options.includeNotes}
+            onChange={e=>setOptions({...options,includeNotes:e.target.checked})}/> Incluir reseñas, frases, anotaciones y marcadores</label>
+        </fieldset>
+        <button className="primary-btn" disabled={busy} onClick={()=>void saveCatalog()}><Download size={16}/>
+          {operation==='catalog'?'Exportando…':'Exportar '+options.format.toUpperCase()}</button>
+        {catalogResult.path && <p role="status">Biblioteca guardada en {catalogResult.path}</p>}
+        {catalogResult.error && <p className="dialog-error" role="alert">{catalogResult.error}</p>}
       </section>
       <section role="tabpanel" id="panel-backups" aria-labelledby="tab-backups" hidden={tab !== 'backups'}>
         <h3>Guardar una copia</h3>

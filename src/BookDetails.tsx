@@ -29,7 +29,7 @@ export function BookDetails({book, update, read, close, refresh, chooseCover, bu
   const [message, setMessage] = useState('')
   const [draft, setDraft] = useState<BookPatch>({})
   const [finding, setFinding] = useState(false)
-  const assigned = collections.filter(c => c.bookIds.includes(book.id)).map(c => c.id)
+  const assigned = collections.filter(c => !c.smart && c.bookIds.includes(book.id)).map(c => c.id)
   const locked = busy || mutating
   const run = async (action: () => Promise<void>) => {
     setMutating(true)
@@ -132,9 +132,9 @@ export function BookDetails({book, update, read, close, refresh, chooseCover, bu
             </fieldset>
             <fieldset className="editor-collections" disabled={locked}><legend>Colecciones</legend>
               {collections.length ? <><div>{collections.map(c => <label key={c.id}>
-                <input type="checkbox" checked={assigned.includes(c.id)} onChange={e => void run(() =>
-                  setCollections(e.target.checked ? [...assigned,c.id] : assigned.filter(id => id !== c.id)))}/>{c.name}</label>)}</div>
-                <small>La selección se guarda automáticamente.</small></> : <small>Crea una colección desde la barra lateral para agrupar este libro.</small>}
+                <input type="checkbox" disabled={!!c.smart} checked={c.bookIds.includes(book.id)} onChange={e => void run(() =>
+                  setCollections(e.target.checked ? [...assigned,c.id] : assigned.filter(id => id !== c.id)))}/>{c.name}{c.smart && ' · Automática'}</label>)}</div>
+                <small>La selección se guarda automáticamente.{collections.some(c=>c.smart) && ' Las colecciones inteligentes dependen de sus filtros.'}</small></> : <small>Crea una colección desde la barra lateral para agrupar este libro.</small>}
             </fieldset>
           </div>
           {error || discrepancy ? <p className="editor-message dialog-error" role="alert">{error || discrepancy}</p>

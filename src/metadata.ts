@@ -1,3 +1,4 @@
+import { isComic } from '../electron/types'
 import { description, findISBN, publicationDate } from '../electron/metadata'
 import ePub from 'epubjs'
 import { openLocalPdf } from './localPdf'
@@ -44,7 +45,7 @@ export async function inspectBook(book: Book): Promise<{metadata: ExtractedMetad
         }
       } catch { /* Book metadata remains useful without a cover. */ }
     } finally { if(timer) clearTimeout(timer); try {epub.destroy()} catch {/* incomplete archive */} }
-  } else if(book.format==='cbr'){
+  } else if(isComic(book.format)){
     const api=window.bookshelf
     if(!api)throw new Error('Biblioteca no disponible')
     const page=await api.readComicPage(book.id,1)

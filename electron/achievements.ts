@@ -1,3 +1,4 @@
+import { isComic } from './types'
 import { bookGenres, genreKey } from './genres'
 import { dayIndex, localDay, validDay, type ReadingHistory } from './readingStats'
 import type { Book } from './types'
@@ -17,7 +18,7 @@ export const achievements = [
   { id: 'explorer', name: 'Explorador', description: 'Lee 10 géneros diferentes.', goal: 10, rarity: 'epic', secret: false },
   { id: 'quotes', name: 'Cazador de frases', description: 'Guarda frases de 3 libros distintos.', goal: 3, rarity: 'uncommon', secret: true },
   { id: 'margin', name: 'Entre líneas', description: 'Añade un marcador, una nota y un subrayado al mismo libro.', goal: 3, rarity: 'rare', secret: true },
-  { id: 'formats', name: 'Sin fronteras', description: 'Termina un EPUB, un PDF y un CBR.', goal: 3, rarity: 'epic', secret: true },
+  { id: 'formats', name: 'Sin fronteras', description: 'Termina un EPUB, un PDF y un cómic CBR o CBZ.', goal: 3, rarity: 'epic', secret: true },
 ] as const
 
 export type Achievement = typeof achievements[number]
@@ -54,7 +55,7 @@ export function measureAchievements(
     const done = book.status === 'Leído' && (!book.finishedOn || book.finishedOn <= today)
     if (done) {
       finished.add(key)
-      formats.add(book.format)
+      formats.add(isComic(book.format) ? 'comic' : book.format)
     }
     const journal = book.journal
     if (typeof journal?.review === 'string' && journal.review.trim()) reviewed.add(key)

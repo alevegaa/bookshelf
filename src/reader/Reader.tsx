@@ -1,3 +1,4 @@
+import { isComic } from '../../electron/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Minus, Plus, BookOpen, ListTree, Search, Bookmark, Highlighter, SlidersHorizontal, Maximize, Minimize, Trash2, X, StickyNote, Quote, BookA, Volume2, Focus } from 'lucide-react'
 import type { Annotation, Book, BookPatch, BookQuote, HighlightColor, Location } from '../../electron/types'
@@ -50,7 +51,7 @@ export function Reader({book,backLabel='Biblioteca',onPosition,onClose,onQuote}:
     void window.bookshelf?.showReadingPages(book.id, pages).catch(() => setTrackingError(true))
   }, [book.id])
   useEffect(() => () => showPages([]), [showPages])
-  const comic=book.format==='cbr'
+  const comic=isComic(book.format)
   const [settings,setSettings]=useState(()=>loadSettings(comic))
   const persistedSettings=useRef(settings)
   const [panel,setPanel]=useState<Panel>(null)
@@ -203,7 +204,7 @@ export function Reader({book,backLabel='Biblioteca',onPosition,onClose,onQuote}:
         {!comic&&<button className={'reader-button '+(panel==='search'?'active':'')} onClick={()=>togglePanel('search')} title="Buscar en el libro" aria-label="Buscar en el libro"><Search size={18}/></button>}
         <button className={'reader-button '+(panel==='marks'?'active':'')} onClick={()=>togglePanel('marks')} title="Marcadores y notas" aria-label="Marcadores y notas"><StickyNote size={18}/></button>
         <button className={'reader-button '+(currentBookmarked?'active':'')} disabled={!position} onClick={bookmark} title="Marcar esta página" aria-label="Marcar esta página"><Bookmark size={18} fill={currentBookmarked?'currentColor':'none'}/></button>
-        {(book.format==='pdf'||comic)&&pageInfo&&<PdfPageJump info={pageInfo} jump={page=>controls.current.jump({kind:comic?'cbr':'pdf',page})}/>}
+        {(book.format==='pdf'||comic)&&pageInfo&&<PdfPageJump info={pageInfo} jump={page=>controls.current.jump({kind:book.format==='epub'?'pdf':book.format,page})}/>}
         <div className="reader-zoom"><button onClick={()=>changeScale(-10)} disabled={scale<=(book.format==='epub'?70:50)} aria-label="Reducir tamaño"><Minus size={17}/></button><button className="scale-reset" title="Restablecer tamaño" onClick={()=>patchSettings(book.format==='epub'?{epubScale:100}:{pdfScale:100})}>{scale}%</button><button onClick={()=>changeScale(10)} disabled={scale>=(book.format==='epub'?200:300)} aria-label="Aumentar tamaño"><Plus size={17}/></button></div>
         <button className={'reader-button '+(settingsOpen?'active':'')} onClick={()=>{setSettingsOpen(v=>!v);setVoiceOpen(false)}} title="Ajustes de lectura" aria-label="Ajustes de lectura" aria-expanded={settingsOpen} aria-controls={settingsOpen?'reader-settings':undefined}><SlidersHorizontal size={18}/></button>
         <button className="reader-button" onClick={()=>toggleFocus(false)} title="Modo concentración (F)" aria-label="Modo concentración"><Focus size={18}/></button>

@@ -23,6 +23,7 @@ const api: LibraryApi = {
   installUpdate: () => ipcRenderer.invoke('updates:install'),
   getVersion: () => ipcRenderer.invoke('app:version'),
   restoreBackup: () => ipcRenderer.invoke('library:restore'),
+  exportCatalog: options => ipcRenderer.invoke('library:export-catalog', options),
   exportBackup: () => ipcRenderer.invoke('library:backup'),
   listCollections: () => ipcRenderer.invoke('library:collections'),
   saveCollection: (id, draft) => ipcRenderer.invoke('library:save-collection', id, draft),

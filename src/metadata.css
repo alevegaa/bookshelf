@@ -114,8 +114,6 @@
 .metadata-notice p {margin: 2px 0 0; color: var(--control-text); text-overflow: ellipsis; overflow: hidden}
 .metadata-notice button {flex: none; font-size: 11px}
 .metadata-notice .tool-btn {padding: 10px 14px}
-.settings-dialog:has(#panel-metadata) {width: min(670px, calc(100vw - 40px))}
-.settings-dialog .settings-tabs {column-gap: 19px}
 @media (max-height: 715px), (max-width: 900px) {
   .editor-body {grid-template-columns: 222px minmax(0,1fr)}
   .editor-side {padding: 20px 14px 14px; gap: 8px}

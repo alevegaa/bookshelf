@@ -51,7 +51,8 @@ export function ComicReader(props: Props) {
 
 function PagedComicReader({book,settings,controls,onPosition,progress,progressVisible,onActivity,onPageInfo,onPages}:Props){
   const total=book.comicPages||0
-  const initial=book.location?.kind==='cbr'?book.location.page:1
+  const kind=book.format==='cbz'?'cbz':'cbr'
+  const initial=book.location?.kind===kind?book.location.page:1
   const [page,setPage]=useState(Math.max(1,Math.min(initial,total)))
   const viewport=useRef<HTMLDivElement>(null)
   const [size,setSize]=useState<Size>({width:720,height:700})
@@ -91,7 +92,7 @@ function PagedComicReader({book,settings,controls,onPosition,progress,progressVi
         if(forward){if(last<total)setPage(last+1)}
         else if(anchor>1)setPage(Math.max(1,anchor-(spread?2:1)))
       },
-      jump:location=>{if(location.kind==='cbr'&&Number.isSafeInteger(location.page))setPage(Math.max(1,Math.min(total,location.page)))},
+      jump:location=>{if(location.kind===kind&&Number.isSafeInteger(location.page))setPage(Math.max(1,Math.min(total,location.page)))},
       search:async()=>[]
     }
     return()=>{controls.current={...emptyControls}}
@@ -105,7 +106,7 @@ function PagedComicReader({book,settings,controls,onPosition,progress,progressVi
     onPages(pages.map(String))
     if(lastSaved.current===shown)return
     lastSaved.current=shown
-    save.current({location:{kind:'cbr',page:anchor},progress:Math.round(last/total*100),status:last===total?'Leído':'En lectura'})
+    save.current({location:{kind,page:anchor},progress:Math.round(last/total*100),status:last===total?'Leído':'En lectura'})
   },[shown,loaded,total,anchor,last,onPages])
   // Keep the ready set bounded to the current spread; keyed pages revoke their
   // image URLs on unmount. If a former page is revisited, wait for its decode.
@@ -121,7 +122,8 @@ function PagedComicReader({book,settings,controls,onPosition,progress,progressVi
 
 function VerticalComicReader({book, settings, controls, onPosition, onPageInfo, onPages, progress, progressVisible, onActivity}: Props) {
   const total = book.comicPages!
-  const initial = book.location?.kind === 'cbr' ? book.location.page : 1
+  const kind = book.format === 'cbz' ? 'cbz' : 'cbr'
+  const initial = book.location?.kind === kind ? book.location.page : 1
   const [anchor, setAnchor] = useState({index: Math.max(0, Math.min(total, initial) - 1), fraction: 0})
   const [size, setSize] = useState<Size>({width:720, height:700})
   const [ratios, setRatios] = useState(new Map<number, number>())
@@ -169,7 +171,7 @@ function VerticalComicReader({book, settings, controls, onPosition, onPageInfo, 
     }
     controls.current = {
       ...emptyControls,
-      jump: location => { if (location.kind === 'cbr') jump(location.page) },
+      jump: location => { if (location.kind === kind) jump(location.page) },
       next: direction => jump(current + direction),
       scroll: key => {
         if (key === 'Home') return jump(1)
@@ -185,7 +187,7 @@ function VerticalComicReader({book, settings, controls, onPosition, onPageInfo, 
     onPageInfo({current, total})
     if (current !== decodedPage) { onPages([]); return }
     onPages([String(current)])
-    save.current({location:{kind:'cbr', page:current}, progress:Math.round(current / total * 100),
+    save.current({location:{kind, page:current}, progress:Math.round(current / total * 100),
       status:current === total ? 'Leído' : 'En lectura'})
   }, [current, decodedPage, total, onPageInfo, onPages])
 

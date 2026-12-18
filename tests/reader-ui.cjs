@@ -1,11 +1,11 @@
 // Run after building the renderer and creating the small, synthetic fixtures.
 // Use a disposable Electron profile, including when a developer runs this locally.
-const {app} = require('electron')
-const {mkdtempSync, writeFileSync} = require('node:fs')
+const {app, dialog} = require('electron')
+const {mkdtempSync, readFileSync, writeFileSync} = require('node:fs')
 const {tmpdir} = require('node:os')
 const {join} = require('node:path')
 const {Library} = require('../dist-electron/library')
-const {sampleComic} = require('./comic-fixtures.cjs')
+const {sampleComic, cbz} = require('./comic-fixtures.cjs')
 const root = mkdtempSync(join(tmpdir(), 'bookshelf-ui-'))
 app.setPath('userData', root)
 app.setPath('sessionData', root)
@@ -109,6 +109,41 @@ async function checkReader() {
   await until(() => find('.ach-toast')?.textContent.includes('Primer capítulo'), 'first book achievement after closing reader')
   await action('Ver logros · Primer capítulo')
   await until(() => find('.ach-card.earned')?.textContent.includes('Primer capítulo'), 'unlocked badge')
+  const fill = (selector, value) => {
+    const input = find(selector)
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value)
+    input.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  await action('Nueva colección')
+  await action('Inteligente')
+  fill('.collection-name-label input','Cómics ZIP')
+  const field = find('[aria-label="Campo 1"]')
+  field.value = 'format'
+  field.dispatchEvent(new Event('change',{bubbles:true}))
+  await until(() => find('[aria-label="Valor 1"]')?.querySelector('option:last-child')?.textContent === 'CBZ', 'format choices')
+  const value = find('[aria-label="Valor 1"]')
+  value.value = 'CBZ'
+  value.dispatchEvent(new Event('change',{bubbles:true}))
+  await until(() => find('.smart-preview strong')?.textContent === 'CBZ', 'smart preview')
+  await click('.collection-save-actions .primary-btn')
+  await until(() => find('.collection-nav-item.active') && document.querySelectorAll('.book-card').length === 1, 'smart membership')
+  await action('Leer CBZ')
+  await until(() => find('.comic-strip img'), 'CBZ with the saved comic settings')
+  await action('Marcar esta página')
+  await until(async () => (await window.bookshelf.listBooks()).find(b=>b.format==='cbz').annotations?.[0]?.location.kind==='cbz', 'CBZ bookmark')
+  await action('Biblioteca')
+  const settings = await until(() => [...document.querySelectorAll('.sidebar button:enabled')].find(btn=>btn.textContent.includes('Configuración')), 'settings')
+  settings.click()
+  await click('.theme-custom-head button')
+  fill('.theme-fields input','Prueba')
+  fill('[aria-label="Acento en hexadecimal"]','#c484ff')
+  await click('.theme-editor-actions .primary-btn')
+  await until(() => find('.app-shell[data-custom-theme]') && document.querySelectorAll('.theme-card').length === 6, 'saved custom theme and six presets')
+  if (getComputedStyle(find('.app-shell')).getPropertyValue('--accent').trim() !== '#c484ff') throw new Error('Custom accent not applied')
+  await click('#tab-export')
+  await click('#panel-export input[aria-label="JSON"]')
+  await click('#panel-export .primary-btn')
+  await until(() => find('#panel-export [role="status"]'), 'catalog export')
   return {localVoices:local.length, nativeSpeech, audioEvidence}
 }
 
@@ -116,17 +151,26 @@ async function start() {
   const library = new Library(join(root, 'library'))
   await library.init()
   const comic = join(root, 'fixture.cbr')
-  writeFileSync(comic, sampleComic().archive)
-  const {books, errors} = await library.import([join(__dirname, 'fixtures/sample.epub'), join(__dirname, 'fixtures/sample.pdf'), comic])
-  if (errors.length || books.length !== 3) throw new Error('Check fixtures: ' + errors.join(', '))
+  const {pages,archive} = sampleComic()
+  writeFileSync(comic,archive)
+  const zip = join(root,'fixture.cbz')
+  writeFileSync(zip,await cbz(pages.map((page,i)=>['pages/'+(i+1)+'.png',page])))
+  const output = join(root,'catalog-export.json')
+  dialog.showSaveDialog = async () => ({canceled:false,filePath:output})
+  const {books, errors} = await library.import([join(__dirname, 'fixtures/sample.epub'), join(__dirname, 'fixtures/sample.pdf'), comic, zip])
+  if (errors.length || books.length !== 4) throw new Error('Check fixtures: ' + errors.join(', '))
   const repeated = await library.import([join(__dirname, 'fixtures/sample.pdf')])
-  if (repeated.books.length !== 3 || repeated.duplicates.length !== 1) throw new Error('Duplicate import was not prevented')
+  if (repeated.books.length !== 4 || repeated.duplicates.length !== 1) throw new Error('Duplicate import was not prevented')
   for (const book of books) await library.applyMetadata(book.id, {title:book.format.toUpperCase(), author:'BookShelf'}, null)
   app.once('browser-window-created', (_event, win) => {
     win.webContents.once('did-finish-load', async () => {
       try {
         const result = await win.webContents.executeJavaScript('(' + checkReader.toString() + ')()', true)
-        console.log('Verified reader UI for EPUB, PDF and CBR. Local voices detected:', result.localVoices, 'Native speech:', result.nativeSpeech, 'Offline audio:', result.audioEvidence)
+        const exported = JSON.parse(readFileSync(output,'utf8'))
+        if (exported.books.length!==4 || exported.collections[0]?.bookIds.length!==1 || exported.books.some(b=>'annotations' in b)) {
+          throw new Error('Unexpected public catalog contents')
+        }
+        console.log('Verified smart collections, JSON export, themes and reader UI for EPUB, PDF, CBR and CBZ. Local voices detected:', result.localVoices, 'Native speech:', result.nativeSpeech, 'Offline audio:', result.audioEvidence)
         app.exit(0)
       } catch (error) { fail(error) }
     })

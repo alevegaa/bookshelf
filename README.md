@@ -18,11 +18,40 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Novedades de la versión 1.6.0
+
+### Colecciones inteligentes
+
+Pulsa **+** junto a **Colecciones**, elige **Inteligente** y escribe un nombre. Puedes combinar hasta 12 filtros y exigir que se cumplan **todos** o **alguno**. La vista previa muestra el resultado antes de guardar. Para reunir tus mangas pendientes, por ejemplo, usa **Estado → es → Pendiente** y **Género → es → Cómic y manga**.
+
+También puedes filtrar por autor, formato, favorito, valoración, progreso, título, editorial, páginas, año de publicación, recomendación y reseña. El filtro de género incluye los géneros adicionales. Los libros entran y salen al cambiar sus datos. Usa **Editar filtros** para ajustar una colección inteligente. Las colecciones manuales mantienen su selección y los dos tipos se incluyen en las copias de seguridad.
+
+### Lectura de CBZ
+
+Con **Añadir libros** puedes importar cómics CBZ con imágenes JPG, PNG, WebP o GIF. Las páginas se ordenan numéricamente dentro de sus carpetas. La primera imagen sirve de portada. En **Ajustes de lectura** puedes elegir página única, doble página, lectura de derecha a izquierda o desplazamiento vertical continuo. El progreso, los marcadores y las notas se guardan como en CBR.
+
+Los límites por CBZ son 512 MiB de archivo, 3000 páginas, 32 MiB por imagen y 2 GiB de contenido descomprimido. Las páginas protegidas por contraseña no son compatibles.
+
+### Exportar el catálogo
+
+En **Configuración → Exportar**, elige el formato y dónde guardarlo. La opción de incluir reseñas, frases, anotaciones y marcadores viene desactivada.
+
+- **CSV** genera una fila por libro en UTF-8. Puedes elegir punto y coma para Excel en español o coma para otras aplicaciones.
+- **JSON** conserva la estructura de los datos, los filtros de las colecciones, el historial por día, los objetivos y los logros.
+
+Para trasladar la biblioteca con los archivos de los libros y las portadas, usa **Configuración → Copias de seguridad**.
+
+### Temas personalizados
+
+En **Configuración → Apariencia → Crear tema**, elige un nombre y una paleta inicial. Ajusta el fondo, las barras lateral y superior, los paneles, el texto y el acento con el selector de color o un código hexadecimal. Revisa la vista previa y pulsa **Guardar y aplicar**. En **Mis temas** puedes editar, duplicar o eliminar tus diseños.
+
+Los seis temas originales siguen disponibles. Las paletas personalizadas son preferencias locales de este equipo y no forman parte del catálogo exportado ni de las copias de seguridad. El aspecto de las páginas se configura por separado en el lector.
+
 ## Duplicados y logros en la versión 1.5.0
 
 ### Importar sin duplicar
 
-Al añadir un EPUB, PDF o CBR, BookShelf compara el contenido de los archivos del mismo formato y tamaño en tu equipo. Aunque hayas cambiado el nombre, si ya tienes una copia idéntica, conserva la ficha, el progreso, las anotaciones y la reseña. Si importas desde una colección, añade a ella el libro que ya tenías. El aviso **Ver archivos** permite abrir las fichas afectadas.
+Al añadir un EPUB, PDF, CBR o CBZ, BookShelf compara el contenido de los archivos del mismo formato y tamaño en tu equipo. Aunque hayas cambiado el nombre, si ya tienes una copia idéntica, conserva la ficha, el progreso, las anotaciones y la reseña. Si importas desde una colección, añade a ella el libro que ya tenías. El aviso **Ver archivos** permite abrir las fichas afectadas.
 
 En **Todos los libros → Revisar posibles duplicados** puedes comparar copias anteriores y ediciones que comparten ISBN o título y autor. Los archivos distintos se conservan para que puedas elegir qué edición quieres guardar. Antes de eliminar una ficha, comprueba sus notas, reseña y progreso. Las fichas no se fusionan automáticamente.
 
@@ -104,7 +133,7 @@ Las sesiones se registran desde que empiezas a usar esta versión. Añadir una f
 
 ### Versión 0.5.0
 
-- Al pulsar **Añadir libros** dentro de una colección, los archivos importados correctamente se incluyen en esa colección automáticamente; las importaciones fallidas no dejan asociaciones.
+- Al pulsar **Añadir libros** dentro de una colección manual, los archivos importados correctamente se incluyen en esa colección automáticamente; las importaciones fallidas no dejan asociaciones.
 - **Eliminar de la colección** activa una selección múltiple en la cuadrícula o lista. Selecciona las portadas que quieres quitar y confirma **Quitar seleccionados**. Los libros, archivos, progreso, notas y demás colecciones se conservan.
 - Lector CBR (archivos RAR4/RAR5 con imágenes JPG, PNG, WebP o GIF): portada automática a partir de la primera imagen, género Cómic y manga, páginas ordenadas numéricamente, lectura por defecto de derecha a izquierda (clic en el lateral izquierdo para avanzar; ajustable a izquierda a derecha), zoom, ajuste de página, vista doble con portada individual, salto a página, marcadores, notas, progreso flotante y pantalla completa. El lector conserva los colores de las imágenes, no aplica textura ni ofrece ajustes tipográficos. Las preferencias de manga son independientes de EPUB/PDF.
 - La extracción de CBR se realiza localmente en un hilo de trabajo, sin instalar WinRAR. La copia del CBR y las imágenes numeradas se guardan en la biblioteca local, por lo que ocupan espacio adicional. Los títulos se toman del nombre del archivo y el autor puede editarse manualmente.
@@ -132,7 +161,7 @@ Las sesiones se registran desde que empiezas a usar esta versión. Añadir una f
 
 ## Primeros pasos
 
-Pulsa **Añadir libros**, selecciona un EPUB o PDF sin DRM o un CBR y abre su portada. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. La flecha superior te devuelve a **Inicio** o **Biblioteca**, según desde dónde hayas abierto el libro.
+Pulsa **Añadir libros**, selecciona un EPUB o PDF sin DRM o un cómic CBR o CBZ y abre su portada. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. La flecha superior te devuelve a **Inicio** o **Biblioteca**, según desde dónde hayas abierto el libro.
 
 ## Desarrollo: comprobar y compilar
 
@@ -149,7 +178,7 @@ Para generar un PDF de prueba de 420 MiB sin guardar archivos binarios en Git: `
 
 ## Datos locales
 
-Electron guarda los libros en `library/books`, las portadas en `library/covers`, las páginas CBR en `library/comics` y el catálogo, con las colecciones, el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. Eliminar un libro borra la copia gestionada y su portada, no el archivo de origen. Si el sistema operativo impide borrar algún archivo, se muestra un aviso. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
+Electron guarda los libros en `library/books`, las portadas en `library/covers`, las páginas CBR y CBZ en `library/comics` y el catálogo, con las colecciones, el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. Eliminar un libro borra la copia gestionada y su portada, no el archivo de origen. Si el sistema operativo impide borrar algún archivo, se muestra un aviso. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
 
 El proceso principal controla el acceso a los archivos con IPC limitado y valida los identificadores. El visor bloquea las solicitudes HTTP/HTTPS externas y los scripts de los EPUB. El actualizador consulta GitHub desde el proceso principal sin enviar información de los libros. Usa archivos de fuentes de confianza.
 

@@ -46,3 +46,11 @@ function sampleComic(builder=rar4){
   return {pages,archive:builder([['pages/10.png',pages[4]],['pages/2.png',pages[1]],['pages/1.png',pages[0]],['pages/4.png',pages[3]],['pages/3.png',pages[2]],['readme.txt',Buffer.from('ignored')],['../ignored.png',pages[0]]])}
 }
 module.exports={png,rar4,rar5,sampleComic}
+
+async function cbz(files, compression='DEFLATE') {
+  const Zip = require('jszip')
+  const archive = new Zip()
+  for (const [name,data] of files) archive.file(name,data,{createFolders:false})
+  return archive.generateAsync({type:'nodebuffer',compression})
+}
+module.exports.cbz = cbz

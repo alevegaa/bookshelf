@@ -1,3 +1,6 @@
+import { exportOptions } from './catalogExport'
+import { localDay } from './readingStats'
+import { formats } from './types'
 import { app, shell, BrowserWindow, dialog, ipcMain, session, Menu, nativeImage } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
@@ -8,7 +11,7 @@ import { Dictionary } from './dictionary'
 import { OpenLibrary } from './openLibrary'
 import { registerReading } from './readingIpc'
 import { registerUpdates } from './updateIpc'
-import type { BookPatch, CollectionDraft, ExtractedMetadata } from './types'
+import type { ExportOptions, BookPatch, CollectionDraft, ExtractedMetadata } from './types'
 
 const devUrl = !app.isPackaged && process.env.VITE_DEV_SERVER_URL === 'http://127.0.0.1:5173' ? process.env.VITE_DEV_SERVER_URL : undefined
 const rendererUrl = new URL(devUrl || pathToFileURL(join(__dirname, '../dist/index.html')).href).href
@@ -64,6 +67,17 @@ async function start() {
     if (confirmation.response !== 1) return null
     return library.restoreBackup(result.filePaths[0])
   })
+  ipcMain.handle('library:export-catalog', async (event, input: ExportOptions) => {
+    assertRenderer(event)
+    const options = exportOptions(input)
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      title:'Exportar biblioteca', defaultPath:'BookShelf-' + localDay() + '.' + options.format,
+      filters:[{name:options.format.toUpperCase(), extensions:[options.format]}],
+      properties:['showOverwriteConfirmation','createDirectory'],
+    })
+    if (result.canceled || !result.filePath) return null
+    return library.exportCatalog(result.filePath,options)
+  })
   ipcMain.handle('library:backup', async event => {
     assertRenderer(event)
     const result = await dialog.showOpenDialog(mainWindow!, { properties: ['openDirectory', 'createDirectory'] })
@@ -81,7 +95,7 @@ async function start() {
     assertRenderer(event)
     const result = await dialog.showOpenDialog(mainWindow!, {
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Libros electrónicos', extensions: ['epub', 'pdf', 'cbr'] }]
+      filters: [{ name: 'Libros electrónicos', extensions: [...formats] }]
     })
     return result.canceled ? { books: library.list(), collections: library.listCollections(), errors: [], duplicates: [] } : library.import(result.filePaths, collectionId)
   })
