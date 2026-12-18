@@ -1,0 +1,141 @@
+.study-indicator { background: var(--accent); width: 7px; height: 7px; border-radius: 50% }
+.reader-focus .focus-exit {display: flex; gap: 6px}
+.reader-focus .focus-exit:has(:focus-visible) {opacity: .94; pointer-events: auto}
+.study-dialog {
+  width: min(568px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0;
+  color: var(--text);
+  box-shadow: 0 25px 80px var(--shadow);
+  border-radius: 17px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.study-dialog::backdrop {background: var(--scrim)}
+.study-dialog form {display: grid; gap: 20px; padding: 23px 26px}
+.study-dialog header, .study-dialog h2, .study-dialog footer, .study-caption, .study-key,
+.study-overview, .study-fields label, .study-options, .study-options label,
+.study-popover-head, .study-actions, .study-phase {display: flex; align-items: center}
+.study-dialog header, .study-dialog footer, .study-caption, .study-options, .study-popover-head {justify-content: space-between}
+.study-dialog h2 {margin: 0; gap: 10px; font-size: 20px; color: var(--title); letter-spacing: -.5px}
+.study-close, .study-cancel, .study-stepper button {
+  display: grid; place-items: center; padding: 6px; border-radius: 6px;
+  border: 0; background: transparent; color: var(--control-text);
+}
+.study-close {margin-right: -6px}
+.study-close:hover, .study-cancel:hover, .study-stepper button:enabled:hover {color: var(--title); background: var(--hover)}
+.study-overview, .study-float {--work: #94beff; --rest: #6de0bd}
+.study-overview {
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 2% 20%, #2b4874 0%, transparent 62%), linear-gradient(108deg, #182940, #152239);
+  color: #fff;
+  padding: 18px 24px;
+  gap: 26px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px #93b7ed2b;
+}
+.study-preview {
+  width: 94px; height: 94px; border-radius: 50%; border: 4px solid var(--work); flex: none;
+  display: grid; place-content: center; justify-items: center; gap: 4px; background: #101b2e9c;
+  box-shadow: 0 0 16px #75a4ea24, inset 0 0 16px #75a4ea21;
+}
+.study-preview svg {color: var(--work)}
+.study-preview strong {font-size: 19px; line-height: 1.15; letter-spacing: -.6px}
+.study-summary {min-width: 0; flex: 1}
+.study-summary > span {color: #c8d6ed; font-size: 12px; font-weight: 500}
+.study-summary > strong {display: block; margin: 1px 0 13px; font-size: 26px; letter-spacing: -.7px; line-height: 1.15}
+.study-strip {display: flex; height: 7px; gap: 3px}
+.study-strip i {background: var(--work); border-radius: 2px; min-width: 2px}
+.study-strip i.rest, .study-key span + span::before {background: var(--rest)}
+.study-key {gap: 17px; color: #e4ecfc; font-size: 11px; margin-top: 9px; flex-wrap: wrap; row-gap: 3px}
+.study-key span::before {content: ""; display: inline-block; margin-right: 6px; border-radius: 50%; background: var(--work); width: 7px; height: 7px}
+.study-caption {margin-bottom: 9px; font-size: 13px}
+.study-caption span {font-size: 11px; color: var(--control-text)}
+.study-presets, .study-fields {display: grid; gap: 9px; grid-template-columns: repeat(4, minmax(0, 1fr))}
+.study-presets button {
+  background: var(--surface); color: var(--text); border-radius: 9px; border: 1px solid var(--control-line);
+  padding: 12px 2px; display: grid; gap: 4px; font-size: 12px; text-align: center;
+}
+.study-presets span {color: var(--control-text); font-size: 12px}
+.study-presets button:hover {background: var(--hover)}
+.study-presets button[aria-pressed=true] {
+  border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--title); box-shadow: inset 0 0 0 .5px var(--accent);
+}
+.study-presets button[aria-pressed=true] span {color: var(--text)}
+.study-fields {grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px}
+.study-fields label {font-size: 12px; font-weight: 600; gap: 7px; margin-bottom: 8px}
+.study-fields label svg {color: var(--control-text)}
+.study-stepper {
+  display: grid; grid-template-columns: 31px minmax(0, 1fr) 31px; border-radius: 8px;
+  background: var(--field); border: 1px solid var(--control-line); padding: 4px;
+}
+.study-stepper:focus-within {border-color: var(--accent)}
+.study-stepper input {
+  color: var(--title); font-size: 16px; font-weight: 650; height: 32px;
+  border: 0; outline: none; background: transparent; text-align: center; min-width: 0; padding: 0;
+}
+.study-stepper input::-webkit-inner-spin-button {appearance: none}
+.study-stepper input:invalid {color: var(--danger-text, #fb8989)}
+.study-options {font-size: 12px; gap: 14px; flex-wrap: wrap}
+.study-options label {cursor: pointer; gap: 8px; position: relative}
+.study-options input {position: absolute; width: 16px; height: 16px; margin: 0; opacity: 0; cursor: pointer}
+.study-options span {
+  width: 16px; height: 16px; display: grid; place-items: center;
+  border: 1px solid var(--control-line); border-radius: 4px; background: var(--field);
+}
+.study-options input:checked + span {background: var(--accent); color: var(--accent-ink); border-color: var(--accent)}
+.study-options input:focus-visible + span {outline: 2px solid var(--accent); outline-offset: 3px}
+.study-dialog footer {border-top: 1px solid var(--line); padding-top: 17px}
+.study-dialog .study-cancel {padding: 9px 12px; margin-left: -10px; font-size: 13px}
+.study-dialog .primary-btn {font-size: 13px; padding: 12px 18px}
+.study-dialog [role=alert], .study-popover [role=alert] {font-size: 12px; color: var(--danger-text, #ffaaaa)}
+@media (max-height: 675px) {
+  .study-dialog form {gap: 14px; padding-block: 15px}
+  .study-overview {padding-block: 12px}
+  .study-dialog footer {padding-top: 12px}
+}
+
+/* Keep the dial independent of paper color and the controls on the chosen theme. */
+.study-float {position: fixed; z-index: 24; --phase: var(--work)}
+.study-float[data-phase=rest], .study-float[data-phase=done] {--phase: var(--rest)}
+.study-float[data-paused=true] {--phase: #ffcd87}
+.study-bubble {
+  position: relative; display: grid; place-content: center; justify-items: center; gap: 3px;
+  width: 100%; height: 100%; isolation: isolate; user-select: none; touch-action: none; cursor: grab;
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--phase) 17%, #101a2a), #101a2a 76%);
+  color: #fff; padding: 0; border-radius: 50%; border: 1px solid #ffffff3b;
+  box-shadow: 0 5px 25px #070d1d40, 0 1px 4px #070d1d4d;
+}
+.study-bubble:active {cursor: grabbing}
+.study-bubble:hover {box-shadow: 0 5px 27px #070d1d61, 0 0 0 2px var(--phase)}
+.study-ring {position: absolute; inset: 3px; width: calc(100% - 6px); z-index: -1; transform: rotate(-90deg)}
+.study-ring circle {stroke: #ffffff21; fill: none; stroke-width: 4.5}
+.study-ring circle + circle {stroke: var(--phase); stroke-linecap: round; transition: stroke-dashoffset .25s linear}
+.study-phase {font-size: 10px; gap: 4px; color: var(--phase); font-weight: 650}
+.study-bubble strong {font-size: 23px; line-height: 1.08; letter-spacing: -.8px; font-variant-numeric: tabular-nums}
+.study-bubble strong.long {font-size: 18px}
+.study-bubble small {color: #d3deef; font-size: 11px; line-height: 1.3}
+.study-announce {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+.study-popover {
+  position: absolute; right: calc(100% + 12px); top: 50%; transform: translateY(-50%);
+  color: var(--text); border: 1px solid var(--control-line); background: var(--panel);
+  width: 232px; padding: 12px 15px 15px; border-radius: 13px; box-shadow: 0 9px 30px #0004;
+}
+.study-popover.right {right: auto; left: calc(100% + 12px)}
+.study-popover-head {font-size: 14px; color: var(--title)}
+.study-popover p {font-size: 12px; color: var(--control-text); margin: 2px 0 13px}
+.study-actions {gap: 7px}
+.study-actions button {
+  display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 12px;
+  border-radius: 7px; line-height: 1; height: 34px; min-width: 35px; padding-inline: 9px;
+  border: 1px solid var(--control-line); background: var(--field); color: var(--text);
+}
+.study-actions button:hover {background: var(--hover)}
+.study-actions button:first-child {flex: 1; font-weight: 650; background: var(--accent); color: var(--accent-ink); border: none}
+.study-actions button:first-child:hover {background: var(--accent-hover)}
+.app-shell:has(.study-float) .ach-toast {bottom: 205px}
+.app-shell:has(.modal-backdrop) .study-float {visibility: hidden}
+@media (prefers-reduced-motion: reduce) {.study-ring circle + circle {transition: none}}

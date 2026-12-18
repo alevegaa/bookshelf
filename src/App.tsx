@@ -1,6 +1,6 @@
 import { resolveCollections } from '../electron/collections'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { House, ChartColumn, Trophy, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, ListFilter, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
+import { House, ChartColumn, Trophy, Timer, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, ListFilter, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
 import type { Book, BookPatch, BookQuote, ReadingJournal, DuplicateImport, Collection, CollectionDraft, UpdateStatus } from '../electron/types'
 import { formatBookRating } from '../electron/types'
 import { sortBooks, bookSortOptions, parseBookSort, getBookSortOption, reverseBookSort, isAscendingBookSort } from '../electron/librarySort'
@@ -11,6 +11,8 @@ import { useAchievements } from './achievements/useAchievements'
 import { Home } from './home/Home'
 import { Statistics } from './statistics/Statistics'
 import { Reader } from './reader/Reader'
+import { StudyTimer, useStudyTimer } from './study/StudyTimer'
+import { studyBlocked } from '../electron/study'
 import { BookDetails } from './BookDetails'
 import { ReadingJournalDialog } from './ReadingJournalDialog'
 import { CollectionDialog } from './CollectionDialog'
@@ -70,6 +72,8 @@ export default function App() {
   const reading = books.find(b => b.id === readingId)
   const api = window.bookshelf
   const awards = useAchievements(api)
+  const study = useStudyTimer(api)
+  const openStudy = () => study.setOpen(true)
   const showAward = !reading && !selected && !settings && !collectionEditor && !journalBook && !importing && !loading
 
   useEffect(() => {
@@ -256,6 +260,9 @@ export default function App() {
           aria-current={page === 'achievements' ? 'page' : undefined} disabled={loading || importing || removeBusy}
           onClick={() => navigate('achievements')}><Trophy size={17}/> Logros
           {awards.snapshot && <span>{Object.keys(awards.snapshot.unlocked).length}</span>}</button>
+        <button title="Modo de estudio" className="nav-item" disabled={!api || !!readingId} onClick={openStudy}>
+          <Timer size={17}/> Modo de estudio{study.state && <span className="study-indicator"/>}
+        </button>
       </nav>
       <div className="side-label">BIBLIOTECA</div>
       <nav>
@@ -334,7 +341,8 @@ export default function App() {
     {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
     {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={async patch=>{if(api)replaceBook(await api.updateBook(selected.id,patch))}} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
     {collectionEditor&&<CollectionDialog key={collectionEditor.id??'new'} collection={collections.find(c=>c.id===collectionEditor.id)} books={books} initialIds={collectionEditor.initialIds} close={()=>setCollectionEditor(undefined)} save={saveCollection} remove={deleteCollection}/>}
-    {reading && <Reader key={reading.id} book={reading} backLabel={home?'Inicio':'Biblioteca'} onClose={()=>setReadingId(undefined)} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{void update(reading.id,patch)}}/>}
+    {reading && <Reader key={reading.id} book={reading} openStudy={openStudy} studyBreak={studyBlocked(study.state)} backLabel={home?'Inicio':'Biblioteca'} onClose={()=>setReadingId(undefined)} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{void update(reading.id,patch)}}/>}
+    <StudyTimer timer={study}/>
     {reading && error && <div className="reader-save-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Cerrar aviso"><X size={15}/></button></div>}
   </div>
 }

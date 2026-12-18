@@ -1,6 +1,7 @@
 import type { SmartFilter } from './collections'
 import type { AchievementSnapshot } from './achievements'
 import type { ReadingHistory } from './readingStats'
+import type { StudyCommand, StudyState } from './study'
 
 export const formats = ['epub', 'pdf', 'cbr', 'cbz'] as const
 export type Format = typeof formats[number]
@@ -110,6 +111,9 @@ export interface ExportOptions {
 }
 
 export interface LibraryApi {
+  getStudy(): Promise<StudyState | null>
+  studyCommand(command: StudyCommand): Promise<void>
+  onStudyChanged(listener: (state: StudyState | null) => void): () => void
   exportCatalog(options: ExportOptions): Promise<string | null>
   getAchievements(): Promise<AchievementSnapshot>
   onAchievementsChanged(listener: (state: AchievementSnapshot) => void): () => void

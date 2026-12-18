@@ -1,6 +1,7 @@
 import { dialog, ipcMain, powerMonitor, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import type { Library } from './library'
 import { ReadingSession } from './readingSession'
+import { StudyClock, type StudyCommand } from './study'
 
 export function registerReading(library: Library, assertRenderer: (event: IpcMainInvokeEvent) => void) {
   let warned = false
@@ -10,6 +11,38 @@ export function registerReading(library: Library, assertRenderer: (event: IpcMai
       warned = true
       dialog.showErrorBox('Estadísticas de lectura', 'No se pudo guardar parte de la sesión. Comprueba el espacio disponible en el disco.')
     })
+  })
+
+  const clock = new StudyClock((blocked, at) => session.block(blocked, at))
+  let window: BrowserWindow | undefined
+  let alarm: NodeJS.Timeout | undefined
+  const updateStudy = (command?: StudyCommand) => {
+    const previous = clock.state
+    try {
+      clock.update(command)
+    } finally {
+      if (clock.state !== previous) {
+        clearTimeout(alarm)
+        const deadline = clock.state?.deadline
+        if (deadline != null) {
+          const wake = () => {
+            if (Date.now() < deadline) alarm = setTimeout(wake, deadline - Date.now())
+            else updateStudy()
+          }
+          alarm = setTimeout(wake, deadline - Date.now())
+        }
+        if (window && !window.isDestroyed()) window.webContents.send('study:changed', clock.state)
+      }
+    }
+  }
+  ipcMain.handle('study:get', event => {
+    assertRenderer(event)
+    updateStudy()
+    return clock.state
+  })
+  ipcMain.handle('study:command', (event, command: StudyCommand) => {
+    assertRenderer(event)
+    updateStudy(command)
   })
 
   ipcMain.handle('reading:history', event => {
@@ -27,15 +60,16 @@ export function registerReading(library: Library, assertRenderer: (event: IpcMai
   })
 
   return (win: BrowserWindow) => {
+    window = win
     let suspended = false, locked = false, closing = false
     const focus = () => session.focus(!suspended && !locked && win.isVisible() && win.isFocused() && !win.isMinimized())
     const pause = () => session.focus(false)
-    const suspend = () => { suspended = true; pause() }
+    const suspend = () => { suspended = true; updateStudy({type:'pause'}); pause() }
     const resume = () => { suspended = false; focus() }
-    const lock = () => { locked = true; pause() }
+    const lock = () => { locked = true; updateStudy({type:'pause'}); pause() }
     const unlock = () => { locked = false; focus() }
     const clear = () => session.show('', [])
-    const tick = setInterval(() => session.flush(), 30000)
+    const tick = setInterval(() => { updateStudy(); session.flush() }, 30000)
     powerMonitor.on('suspend', suspend).on('resume', resume)
       .on('lock-screen', lock).on('unlock-screen', unlock)
     win.on('focus', focus).on('show', focus).on('restore', focus)
@@ -53,6 +87,8 @@ export function registerReading(library: Library, assertRenderer: (event: IpcMai
       void library.waitForWrites().then(() => { if (!win.isDestroyed()) win.close() })
     })
     win.on('closed', () => {
+      window = undefined
+      updateStudy({type:'stop'})
       clearInterval(tick)
       pause()
       clear()

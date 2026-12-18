@@ -1,6 +1,6 @@
 {
   "name": "bookshelf",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "A local-first ebook library for desktop",
   "main": "dist-electron/main.js",
@@ -12,7 +12,7 @@
     "package": "npm run build && node scripts/generate-icon.cjs && electron-builder",
     "build:electron": "tsc -p electron/tsconfig.json && node scripts/build-voice.cjs",
     "test:reader": "python tests/make-fixtures.py && electron tests/reader-ui.cjs",
-    "test": "npm run build:electron && node --test tests/library.test.cjs tests/updates.test.cjs tests/reading.test.cjs tests/home.test.cjs tests/metadata.test.cjs tests/reader-tools.test.cjs tests/duplicates.test.cjs tests/achievements.test.cjs tests/collections-export.test.cjs tests/cbz.test.cjs"
+    "test": "npm run build:electron && node --test tests/library.test.cjs tests/updates.test.cjs tests/reading.test.cjs tests/home.test.cjs tests/metadata.test.cjs tests/reader-tools.test.cjs tests/duplicates.test.cjs tests/achievements.test.cjs tests/collections-export.test.cjs tests/cbz.test.cjs tests/study.test.cjs"
   },
   "dependencies": {
     "epubjs": "0.3.93",
