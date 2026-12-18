@@ -1,3 +1,6 @@
+import { localDay } from './readingStats'
+import type { StudyDay } from './learning'
+
 export interface StudyPlan {
   study: number
   rest: number
@@ -10,6 +13,7 @@ export const defaultPlan: StudyPlan = {study: 25, rest: 5, rounds: 4, finalRest:
 export const studyLimits = {study: 480, rest: 480, rounds: 999}
 export type StudyPhase = 'study' | 'rest' | 'done'
 export interface StudyState {
+  pinned?:boolean
   plan: StudyPlan
   phase: StudyPhase
   round: number
@@ -64,11 +68,30 @@ function nextPhase(state: StudyState, at: number): StudyState {
 // if a timer callback was late. The renderer only needs the final snapshot.
 export class StudyClock {
   private current: StudyState | null = null
-  constructor(private readonly blockReading: (blocked: boolean, at: number) => void) {}
+  private checkpoint = 0
+  constructor(private readonly blockReading: (blocked:boolean, at:number) => void,
+    private readonly report?: (day:string, delta:Partial<StudyDay>)=>void) {}
+
+  // Charge only elapsed time, splitting a running interval at local midnight.
+  // A cycle is earned on expiry of its study phase, never on a manual skip.
+  private measure(now:number) {
+    const s = this.current
+    if (!this.report || !s || s.phase==='done' || s.deadline===null) return
+    const end = Math.min(now,s.deadline)
+    while (this.checkpoint < end) {
+      const date = new Date(this.checkpoint)
+      const day = localDay(date)
+      const until = Math.min(end,date.setHours(24,0,0,0))
+      const ms = until-this.checkpoint
+      this.report(day, s.phase==='study' ? {studyMs:ms,cycles:until===s.deadline?1:0} : {restMs:ms})
+      this.checkpoint = until
+    }
+  }
 
   get state() { return this.current }
 
   private set(state: StudyState | null, at: number) {
+    this.checkpoint = at
     this.current = state
     this.blockReading(studyBlocked(state), at)
   }
@@ -77,8 +100,10 @@ export class StudyClock {
     const before = this.current
     while (this.current && this.current.deadline !== null && this.current.deadline <= now) {
       const at = this.current.deadline
+      this.measure(at)
       this.set(nextPhase(this.current, at), at)
     }
+    this.measure(now)
     const state = this.current
     if (!command) return
     if (command.type === 'stop') return this.set(null, now)
@@ -98,4 +123,10 @@ export class StudyClock {
       this.set(nextPhase(state, now), now)
     }
   }
+}
+
+export interface FloatAPI {
+  get():Promise<StudyState|null>
+  action(action:'pause'|'resume'|'skip'|'return'):Promise<void>
+  subscribe(listener:(state:StudyState)=>void):()=>void
 }

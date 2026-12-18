@@ -1,3 +1,4 @@
+import { addActivity, changeLearning, emptyLearning, parseLearning, unlinkBook, type LearningCommand, type StudyDay } from './learning'
 import { catalogExport, exportOptions } from './catalogExport'
 import { parseSmart, resolveCollections } from './collections'
 import { measureAchievements, parseUnlocks, type AchievementSnapshot } from './achievements'
@@ -26,6 +27,7 @@ export class Library {
   private books: Book[] = []
   private collections: Collection[] = []
   private reading = emptyHistory()
+  private learning = emptyLearning()
   private achievements = measureAchievements([], this.reading)
   private pending: Promise<unknown> = Promise.resolve()
   private readonly root: string
@@ -48,7 +50,7 @@ export class Library {
     try {
       const data: unknown = JSON.parse(await readFile(this.catalog, 'utf8'))
       // Read the original array format as well as the new atomic catalog snapshot.
-      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; books?: unknown; collections?: unknown; reading?: unknown; achievements?: unknown }
+      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; books?: unknown; collections?: unknown; reading?: unknown; learning?: unknown; achievements?: unknown }
       if (!state || (!Array.isArray(data) && state.version !== 2) || !Array.isArray(state.books) || state.books.some(b => !b || !validId(b.id) || !formats.includes(b.format)) || !Array.isArray(state.collections)) {
         throw new Error('El catálogo no es válido')
       }
@@ -61,6 +63,9 @@ export class Library {
       }
       for (const book of state.books) {
         sanitizeMetadata(book)
+        if (book.studyLocation !== undefined && !validPosition(book.studyLocation,book)) {
+          throw new Error('La posición de estudio no es válida.')
+        }
         if (book.lastReadAt === undefined) continue
         if (!Number.isSafeInteger(book.lastReadAt) || book.lastReadAt < 1 || isNaN(new Date(book.lastReadAt).getTime())) {
           delete book.lastReadAt
@@ -69,6 +74,7 @@ export class Library {
       const names = genreCatalog(state.books)
       for (const book of state.books) reuseGenreNames(book, names)
       this.reading = parseHistory(state.reading, state.books)
+      this.learning = parseLearning(state.learning, state.books)
       this.books = state.books as Book[]
       this.achievements.unlocked = parseUnlocks(state.achievements)
       this.collections = (state.collections as Collection[]).map(c => c.smart !== undefined
@@ -164,6 +170,7 @@ export class Library {
         this.files = candidate.files
         this.collections = candidate.collections
         this.reading = candidate.reading
+        this.learning = candidate.learning
         this.achievements = candidate.achievements
         return previous
       } finally { await rm(staging,{recursive:true,force:true}).catch(()=>{}) }
@@ -186,14 +193,16 @@ export class Library {
     this.pending = next.catch(() => {})
     return next
   }
-  private serialize(books = this.books, collections = this.collections, reading = this.reading, achievements = this.achievements.unlocked) {
-    return JSON.stringify({ version: 2, books, collections, reading, achievements })
+  private serialize(books = this.books, collections = this.collections, reading = this.reading, achievements = this.achievements.unlocked, learning = this.learning) {
+    return JSON.stringify({ version: 2, books, collections, reading, achievements, learning })
   }
-  private async save(next: Book[], collections = this.collections, reading = this.reading) {
+  private async save(next: Book[], collections = this.collections, reading = this.reading, learning = this.learning) {
     const state = measureAchievements(next, reading, this.achievements.unlocked, b => this.files.identity(b))
     const temporary = this.catalog + '.' + randomUUID() + '.tmp'
     try {
-      await writeFile(temporary, this.serialize(next, collections, reading, state.unlocked), { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+      const json = this.serialize(next, collections, reading, state.unlocked, learning)
+      if (learning !== this.learning && Buffer.byteLength(json) > 32*1024*1024) throw new Error('El catálogo supera el tamaño admitido en las copias de seguridad.')
+      await writeFile(temporary, json, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
       // Preserve the last committed catalog before replacing it.
       const backup = this.catalog + '.previous'
       const backupTemp = backup + '.' + randomUUID() + '.tmp'
@@ -210,11 +219,26 @@ export class Library {
     this.books = next
     this.collections = collections
     this.reading = reading
+    this.learning = learning
     if (JSON.stringify(this.achievements) !== JSON.stringify(state)) {
       this.achievements = state
       // An unavailable window must never roll back an already committed import.
       try { this.onAchievements?.(this.getAchievements()) } catch { /* window closed */ }
     }
+  }
+  async getLearning() {
+    await this.waitForWrites()
+    return structuredClone(this.learning)
+  }
+  changeLearning(command: LearningCommand) {
+    return this.queue(async () => {
+      const next = changeLearning(this.learning, this.books, command)
+      await this.save(this.books, this.collections, this.reading, next)
+      return structuredClone(next)
+    })
+  }
+  recordStudy(day:string, delta:Partial<StudyDay>) {
+    return this.queue(() => this.save(this.books, this.collections, this.reading, addActivity(this.learning, day, delta)))
   }
   async getReadingHistory(): Promise<ReadingHistory> {
     await this.waitForWrites()
@@ -322,7 +346,7 @@ export class Library {
       delete byBook[id]
       await this.save(this.books.filter(b => b.id !== id),
         this.collections.map(c => ({ ...c, bookIds: c.bookIds.filter(bookId => bookId !== id) })),
-        { ...this.reading, byBook })
+        { ...this.reading, byBook }, unlinkBook(this.learning, id))
       this.files.remove(id)
       const warnings: string[] = []
       for (const [file, description] of [[this.file(book), 'la copia local del libro'], [this.coverFile(book), 'la portada'], [this.coverFile(book) + '.tmp', 'la portada temporal']]) {
@@ -513,10 +537,12 @@ export class Library {
       return { ...book }
     })
   }
-  update(id: string, patch: BookPatch): Promise<Book> {
+  update(id: string, patch: BookPatch, studying = false): Promise<Book> {
     return this.queue(async () => {
       const original = this.find(id)
       if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Datos no válidos')
+      // A study session has a separate position and never finishes the leisure book.
+      if (studying && patch.location) patch = {location:patch.location}
       const book = { ...original }
       editMetadata(book, patch)
       if (patch.genre !== undefined || patch.additionalGenres !== undefined) reuseGenreNames(book, genreCatalog(this.books))
@@ -557,11 +583,12 @@ export class Library {
       if (Array.isArray(patch.annotations)) book.annotations = validateAnnotations(patch.annotations, book.format, book.comicPages)
       const position = patch.location as Location | undefined
       if (position && position.kind === book.format) {
-        if (position.kind === 'pdf' && Number.isSafeInteger(position.page) && position.page >= 1) book.location = { kind: 'pdf', page: position.page }
-        if ((position.kind === 'cbr' || position.kind === 'cbz') && Number.isSafeInteger(position.page) && position.page >= 1 && position.page <= (book.comicPages||0)) book.location = { kind:position.kind, page:position.page }
-        if (position.kind === 'epub' && typeof position.cfi === 'string' && position.cfi.startsWith('epubcfi(') && position.cfi.length <= 8192) book.location = { kind: 'epub', cfi: position.cfi }
-        // Only a valid, rendered position can move a title to the front of Home.
-        if (book.location !== original.location) book.lastReadAt = Date.now()
+        const key = studying ? 'studyLocation' : 'location'
+        const saved = validPosition(position,book)
+        if (saved) {
+          book[key] = saved
+          if (!studying) book.lastReadAt = Date.now()
+        }
       }
       if (patch.metadataCover !== undefined) {
         if (!(patch.metadataCover instanceof ArrayBuffer)) throw new Error('Portada no válida.')
@@ -570,6 +597,18 @@ export class Library {
       await this.save(this.books.map(b => b.id === id ? book : b))
       return { ...book }
     })
+  }
+}
+
+function validPosition(position:Location, book:Book):Location|undefined {
+  if (!position || position.kind!==book.format) return
+  if (position.kind==='epub') {
+    if (typeof position.cfi==='string' && position.cfi.startsWith('epubcfi(') && position.cfi.length<=8192) {
+      return {kind:'epub',cfi:position.cfi}
+    }
+  } else if (Number.isSafeInteger(position.page) && position.page>=1 &&
+    (position.kind==='pdf' || position.page<=(book.comicPages||0))) {
+    return {kind:position.kind,page:position.page}
   }
 }
 
@@ -590,7 +629,9 @@ function validateAnnotations(items: Annotation[], format: Format, comicPages?:nu
       const rects = Array.isArray(pos.rects) ? pos.rects.slice(0, 200).filter(r => r && [r.x,r.y,r.width,r.height].every(n => Number.isFinite(n) && n >= 0 && n <= 1)).map(r => ({x:r.x,y:r.y,width:r.width,height:r.height})) : undefined
       location = {kind:'pdf',page:pos.page,rects}
     } else return []
-    return [{id:item.id,kind:item.kind,location,text:typeof item.text === 'string' ? item.text.slice(0,4000):undefined,note:typeof item.note === 'string'?item.note.slice(0,4000):undefined,color: ['yellow','green','blue','pink'].includes(item.color || '')?item.color:'yellow',createdAt:typeof item.createdAt==='string'?item.createdAt.slice(0,40):new Date().toISOString()}]
+    return [{id:item.id,kind:item.kind,location,
+      topic:typeof item.topic==='string'?item.topic.trim().slice(0,80):undefined,
+      study:item.study===true?true:undefined,text:typeof item.text === 'string' ? item.text.slice(0,4000):undefined,note:typeof item.note === 'string'?item.note.slice(0,4000):undefined,color: ['yellow','green','blue','pink'].includes(item.color || '')?item.color:'yellow',createdAt:typeof item.createdAt==='string'?item.createdAt.slice(0,40):new Date().toISOString()}]
   })
 }
 

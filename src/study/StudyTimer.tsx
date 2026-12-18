@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { BookOpen, Check, Coffee, Pause, Play, RotateCcw, SkipForward, Square, X } from 'lucide-react'
+import { BookOpen, Check, Coffee, Pin, PinOff, Pause, Play, RotateCcw, SkipForward, Square, X } from 'lucide-react'
 import type { LibraryApi } from '../../electron/types'
 import { formatClock, timeLeft, type StudyCommand, type StudyState } from '../../electron/study'
 import { StudyDialog } from './StudyDialog'
@@ -65,11 +65,17 @@ export function useStudyTimer(api: LibraryApi | undefined) {
       return false
     }
   }
-  return {state, open, setOpen, error, run}
+  const pin = async () => {
+    try {
+      await api?.pinStudy(!state?.pinned)
+      setOpen(false)
+    } catch { setError('No se pudo abrir la burbuja externa.') }
+  }
+  return {state, open, setOpen, error, run, pin}
 }
 type Timer = ReturnType<typeof useStudyTimer>
 
-function Countdown({state}: {state: StudyState}) {
+export function Countdown({state}: {state: StudyState}) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (state.deadline === null) return
@@ -186,11 +192,15 @@ function Bubble({timer, state}: {timer: Timer, state: StudyState}) {
           <button aria-label="Terminar sesión" title="Terminar sesión" onClick={() => void run({type:'stop'})}><Square size={13} fill="currentColor"/></button>
         </>}
       </div>
+      {!finished && <button className="study-pin" onClick={()=>void timer.pin()}>
+        {state.pinned ? <><PinOff size={14}/>Usar dentro de BookShelf</> : <><Pin size={14}/>Fijar sobre otras ventanas</>}
+      </button>}
     </div>}
   </div>
 }
 
 export function StudyTimer({timer}: {timer: Timer}) {
+  if (timer.state?.pinned && !timer.open) return null
   if (timer.state) return <Bubble timer={timer} state={timer.state}/>
   if (!timer.open) return null
   return <StudyDialog start={plan => timer.run({type:'start', plan})} close={() => timer.setOpen(false)} error={timer.error}/>

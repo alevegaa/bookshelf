@@ -1,7 +1,7 @@
 import { resolveCollections } from '../electron/collections'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { House, ChartColumn, Trophy, Timer, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, ListFilter, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
-import type { Book, BookPatch, BookQuote, ReadingJournal, DuplicateImport, Collection, CollectionDraft, UpdateStatus } from '../electron/types'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { House, ChartColumn, Trophy, Timer, GraduationCap, BookOpen, Search, Plus, LayoutGrid, List, Heart, Clock3, Check, Upload, MoreHorizontal, Library, X, BookMarked, Folder, FolderPlus, ListFilter, Settings2, ListMinus, CheckSquare, Square, Star, ArrowDown, ArrowUp } from 'lucide-react'
+import type { Annotation, Book, BookPatch, BookQuote, ReadingJournal, DuplicateImport, Collection, CollectionDraft, UpdateStatus } from '../electron/types'
 import { formatBookRating } from '../electron/types'
 import { sortBooks, bookSortOptions, parseBookSort, getBookSortOption, reverseBookSort, isAscendingBookSort } from '../electron/librarySort'
 import type { BookSort } from '../electron/librarySort'
@@ -11,6 +11,7 @@ import { useAchievements } from './achievements/useAchievements'
 import { Home } from './home/Home'
 import { Statistics } from './statistics/Statistics'
 import { Reader } from './reader/Reader'
+import { StudyCenter } from './learning/StudyCenter'
 import { StudyTimer, useStudyTimer } from './study/StudyTimer'
 import { studyBlocked } from '../electron/study'
 import { BookDetails } from './BookDetails'
@@ -25,7 +26,7 @@ import { bookGenres, standardGenres } from '../electron/genres'
 
 const filters = ['Todos', 'En lectura', 'Pendiente', 'Leído', 'Favoritos'] as const
 type Filter = typeof filters[number]
-type Page = 'home' | 'library' | 'statistics' | 'achievements'
+type Page = 'home' | 'library' | 'statistics' | 'achievements' | 'learn'
 const metadataTasks = new Set<string>()
 const sortStorageKey='bookshelf.library.sort'
 const loadBookSort=():BookSort=>{try{return parseBookSort(localStorage.getItem(sortStorageKey))}catch{return 'recent'}}
@@ -74,6 +75,16 @@ export default function App() {
   const awards = useAchievements(api)
   const study = useStudyTimer(api)
   const openStudy = () => study.setOpen(true)
+  const [studyReader,setStudyReader]=useState(false)
+  const [sourceMark,setSourceMark]=useState<Annotation>()
+  const [practice,setPractice]=useState(false)
+  const timed=!!study.state && study.state.phase!=='done'
+  const studying=studyReader || timed
+  useLayoutEffect(()=>{
+    if (readingId && timed) setStudyReader(true)
+    const purpose=readingId && studying ? 'study' : practice ? 'practice' : 'reading'
+    void api?.setPurpose(purpose).catch(()=>setError('No se pudo cambiar el modo de lectura.'))
+  },[api,readingId,studying,timed,practice])
   const showAward = !reading && !selected && !settings && !collectionEditor && !journalBook && !importing && !loading
 
   useEffect(() => {
@@ -99,6 +110,7 @@ export default function App() {
   }, [api])
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !readingId && !collectionEditor && !selectedId && !journalId) { event.preventDefault(); searchRef.current?.focus() }
       if (event.key === 'Escape' && !readingId && !collectionEditor && !selectedId && !journalId) searchRef.current?.blur()
     }
@@ -233,8 +245,19 @@ export default function App() {
     }catch(err){deletedBooks.current.delete(id);throw err}
   }
   const startReading = (book: Book) => {
+    setStudyReader(false)
+    setSourceMark(undefined)
     setSelectedId(undefined)
     if (page === 'statistics') navigate('library')
+    setReadingId(book.id)
+    setError('')
+  }
+
+  const studyBook = (book:Book, mark?:Annotation) => {
+    setSelectedId(undefined)
+    if (page === 'statistics') navigate('library')
+    setStudyReader(true)
+    setSourceMark(mark)
     setReadingId(book.id)
     setError('')
   }
@@ -260,9 +283,15 @@ export default function App() {
           aria-current={page === 'achievements' ? 'page' : undefined} disabled={loading || importing || removeBusy}
           onClick={() => navigate('achievements')}><Trophy size={17}/> Logros
           {awards.snapshot && <span>{Object.keys(awards.snapshot.unlocked).length}</span>}</button>
-        <button title="Modo de estudio" className="nav-item" disabled={!api || !!readingId} onClick={openStudy}>
-          <Timer size={17}/> Modo de estudio{study.state && <span className="study-indicator"/>}
-        </button>
+        <div className="lc-nav">
+          <button title="Centro de estudio" className={'nav-item'+(page==='learn'?' active':'')} disabled={!api||loading||importing||removeBusy}
+            aria-current={page==='learn'?'page':undefined} onClick={()=>navigate('learn')}>
+            <GraduationCap size={17}/> Centro de estudio
+          </button>
+          <button title="Modo de estudio" aria-label="Abrir temporizador" disabled={!api||!!readingId} onClick={openStudy}>
+            <Timer size={16}/>{study.state && <span className="study-indicator"/>}
+          </button>
+        </div>
       </nav>
       <div className="side-label">BIBLIOTECA</div>
       <nav>
@@ -289,7 +318,9 @@ export default function App() {
       <div className="sidebar-bottom"><div className="storage-icon"><BookOpen size={17}/></div><div><strong>Tu biblioteca</strong><small>Almacenamiento local</small></div><span className="online-dot"/></div>
     </aside>
     <main className="main">
-      {page === 'achievements' ? <Achievements snapshot={awards.snapshot} error={!api || awards.error}/> :
+      {page === 'learn' && api ? <StudyCenter api={api} books={books} reading={!!reading} study={studyBook}
+          timer={openStudy} timed={timed} practice={setPractice} replace={replaceBook}/> :
+        page === 'achievements' ? <Achievements snapshot={awards.snapshot} error={!api || awards.error}/> :
         page === 'statistics' ? <Statistics books={books} api={api} editBook={setSelectedId}/> : <>
       <header className={'topbar' + (home ? ' home-topbar' : '')}>
         {home ? <h1>Inicio</h1> : <div className="breadcrumb">Mi biblioteca <span>/</span> <b>{activeCollection?.name??filter}</b></div>}
@@ -339,9 +370,12 @@ export default function App() {
       dismiss={awards.dismiss} open={() => navigate('achievements')}/>}
     {settings&&api&&<SettingsDialog api={api} online={online} updates={updates} appearance={appearance} close={()=>setSettings(false)}/>}
     {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
-    {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={async patch=>{if(api)replaceBook(await api.updateBook(selected.id,patch))}} read={()=>startReading(selected)} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
+    {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={async patch=>{if(api)replaceBook(await api.updateBook(selected.id,patch))}} read={()=>startReading(selected)} study={()=>studyBook(selected)} timed={timed} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
     {collectionEditor&&<CollectionDialog key={collectionEditor.id??'new'} collection={collections.find(c=>c.id===collectionEditor.id)} books={books} initialIds={collectionEditor.initialIds} close={()=>setCollectionEditor(undefined)} save={saveCollection} remove={deleteCollection}/>}
-    {reading && <Reader key={reading.id} book={reading} openStudy={openStudy} studyBreak={studyBlocked(study.state)} backLabel={home?'Inicio':'Biblioteca'} onClose={()=>setReadingId(undefined)} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{void update(reading.id,patch)}}/>}
+    {reading && <Reader key={reading.id} book={studying?{...reading,location:sourceMark?.location??reading.studyLocation??reading.location}:reading}
+      openStudy={openStudy} studyBreak={studyBlocked(study.state)} studying={studying} timed={timed}
+      togglePurpose={()=>timed?openStudy():setStudyReader(!studyReader)}
+      backLabel={page==='learn'?'Centro de estudio':home?'Inicio':'Biblioteca'} onClose={()=>setReadingId(undefined)} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{void update(reading.id,patch)}}/>}
     <StudyTimer timer={study}/>
     {reading && error && <div className="reader-save-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Cerrar aviso"><X size={15}/></button></div>}
   </div>

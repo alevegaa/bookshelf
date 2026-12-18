@@ -32,7 +32,7 @@ async function checkReader() {
   const action = label => click('button[aria-label="' + label + '"]')
   const fill = (selector, value) => {
     const input = find(selector)
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value)
+    Object.getOwnPropertyDescriptor(input instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(input,value)
     input.dispatchEvent(new Event('input',{bubbles:true}))
   }
   const page = () => find('.epub-page iframe')?.contentDocument
@@ -64,6 +64,16 @@ async function checkReader() {
   await until(() => find('.study-float[data-paused=true]'), 'paused timer')
   await click('.study-actions button')
   await until(() => find('.study-float[data-paused=false]'), 'resumed timer')
+  await click('.study-pin')
+  await until(async () => {
+    const s = await window.bookshelf.getStudy()
+    return s?.pinned && s.deadline===null
+  }, 'pause from the external timer')
+  await window.bookshelf.pinStudy(false)
+  await until(() => find('.study-float[data-paused=true]'), 'back from desktop timer')
+  await action('Controles del temporizador')
+  await click('.study-actions button')
+  await until(() => find('.study-float[data-paused=false]'), 'resumed timer in BookShelf')
   await action('Saltar intervalo')
   await until(() => find('.study-float[data-phase=rest] [role=timer]'), 'rest countdown')
   if ((await window.bookshelf.getStudy()).plan.rest !== 7) throw new Error('Wrong rest duration')
@@ -117,6 +127,12 @@ async function checkReader() {
     const entries = page()?.defaultView?.CSS.highlights.get('bookshelf-green')
     return entries && [...entries][0]?.toString() === 'Texto'
   }, 'highlight on selected word')
+  await action('Crear tarjeta desde anotación')
+  await until(() => find('.learn-dialog textarea'), 'card editor')
+  if (document.querySelectorAll('.learn-dialog textarea')[1].value!=='Texto') throw new Error('Highlighted text was not copied')
+  fill('.learn-dialog textarea','¿Qué palabra está subrayada?')
+  await click('.learn-dialog .solid')
+  await until(() => !find('.learn-dialog'), 'flashcard saved')
   await action('Diccionario')
   await until(() => find('.dictionary-panel input'), 'dictionary without automatic lookup')
   await action('Biblioteca')
@@ -124,8 +140,31 @@ async function checkReader() {
   await until(() => find('#study-study')?.value === '23' && find('#study-rest')?.value === '7'
     && find('#study-rounds')?.value === '3', 'study preferences retained in library')
   await action('Cerrar modo de estudio')
+  await click('.sidebar button[title="Centro de estudio"]')
+  await until(() => find('.lc-review-count strong')?.textContent==='1','due flashcard')
+  await click('.lc-review-count + button')
+  await click('.lc-flash + button')
+  await click('.lc-ratings button:nth-child(3)')
+  await click('.lc-finish button')
+  const learning=await window.bookshelf.getLearning()
+  if (learning.materials[0].interval!==1 || !learning.materials[0].sourceId) throw new Error('Missing schedule or source')
+  const source=find('.lc-source select')
+  const pdf=(await window.bookshelf.listBooks()).find(b=>b.format==='pdf')
+  source.value=pdf.id
+  source.dispatchEvent(new Event('change',{bubbles:true}))
+  await click('.lc-source button')
+  await until(() => find('.reader-purpose[aria-pressed=true]') && find('.textLayer span'), 'study session')
+  find('.reader-page-jump input').focus()
+  fill('.reader-page-jump input','2')
+  find('.reader-page-jump input').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
+  await until(async()=> (await window.bookshelf.listBooks()).find(b=>b.id===pdf.id).studyLocation?.page===2,'last page in study mode')
+  const marked=(await window.bookshelf.listBooks()).find(b=>b.id===pdf.id)
+  if (marked.status!=='Pendiente'||marked.progress!==0||marked.location||marked.lastReadAt||marked.finishedOn) throw new Error('Study changed leisure state')
+  await action('Centro de estudio')
+  await click('button[title="Todos los libros"]')
   await action('Leer PDF')
   await until(() => find('.textLayer span'), 'PDF text layer')
+  if (find('.reader-page-jump input').value!=='1' || !find('.reader-purpose[aria-pressed=false]')) throw new Error('Study replaced leisure position')
   await action('Marcar esta página')
   await until(() => find('.saved-mark-link'), 'PDF bookmark')
   await action('Biblioteca')
@@ -193,6 +232,23 @@ async function start() {
   const repeated = await library.import([join(__dirname, 'fixtures/sample.pdf')])
   if (repeated.books.length !== 4 || repeated.duplicates.length !== 1) throw new Error('Duplicate import was not prevented')
   for (const book of books) await library.applyMetadata(book.id, {title:book.format.toUpperCase(), author:'BookShelf'}, null)
+  app.on('browser-window-created', (_event, panel) => {
+    panel.webContents.once('did-finish-load',async()=>{
+      if (!panel.webContents.getURL().endsWith('#timer')) return
+      try {
+        if (process.platform==='win32' && !panel.isAlwaysOnTop()) throw new Error('External timer not pinned')
+        await panel.webContents.executeJavaScript(`(async()=>{
+          if (window.bookshelf || !window.studyFloat) throw new Error('External timer bridge must be isolated')
+          for(let i=0;i<80;i++) {
+            const button=document.querySelector('.float-tools button[title="Pausar"]')
+            if (button) { button.click(); return }
+            await new Promise(resolve=>setTimeout(resolve,50))
+          }
+          throw new Error('Missing external controls')
+        })()`,true)
+      } catch(error) {fail(error)}
+    })
+  })
   app.once('browser-window-created', (_event, win) => {
     win.webContents.once('did-finish-load', async () => {
       try {
@@ -201,7 +257,7 @@ async function start() {
         if (exported.books.length!==4 || exported.collections[0]?.bookIds.length!==1 || exported.books.some(b=>'annotations' in b)) {
           throw new Error('Unexpected public catalog contents')
         }
-        console.log('Verified study timer, smart collections, JSON export, themes and reader UI for EPUB, PDF, CBR and CBZ. Local voices detected:', result.localVoices, 'Native speech:', result.nativeSpeech, 'Offline audio:', result.audioEvidence)
+        console.log('Verified separate study and reading modes, linked flashcards, spaced review, external timer, smart collections, JSON export, themes and reader UI for EPUB, PDF, CBR and CBZ. Local voices detected:', result.localVoices, 'Native speech:', result.nativeSpeech, 'Offline audio:', result.audioEvidence)
         app.exit(0)
       } catch (error) { fail(error) }
     })

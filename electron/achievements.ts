@@ -61,7 +61,7 @@ export function measureAchievements(
     if (typeof journal?.review === 'string' && journal.review.trim()) reviewed.add(key)
     if (Array.isArray(journal?.quotes) && journal.quotes.some(q => typeof q?.text === 'string' && q.text.trim())) quoted.add(key)
     if (Array.isArray(book.annotations)) {
-      const kinds = new Set(book.annotations.map(mark => mark?.kind))
+      const kinds = new Set(book.annotations.filter(mark => !mark?.study).map(mark => mark?.kind))
       const found = (['note', 'bookmark', 'highlight'] as const).filter(kind => kinds.has(kind))
       margin = Math.max(margin, found.length)
     }
