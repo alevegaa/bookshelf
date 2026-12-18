@@ -127,6 +127,8 @@ export interface LibraryApi {
   metadataDetails(edition: string): Promise<MetadataResult>
   completeMetadata(id: string): Promise<Book | null>
   applyMetadata(id: string, metadata: ExtractedMetadata, cover: ArrayBuffer | null, force?: boolean): Promise<Book>
+  renderVoice?(text: string, name: string, lang: string): Promise<ArrayBuffer>
+  cancelVoice?(): Promise<void>
   defineWord(word: string): Promise<DictionaryEntry>
   openDictionarySource(word: string): Promise<void>
   setFullScreen(on: boolean): Promise<void>

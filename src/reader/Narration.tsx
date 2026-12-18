@@ -23,12 +23,27 @@ export function useNarration(enabled: boolean, controls: ControlsRef) {
   const speaking = useRef<SpeechSynthesisUtterance>()
   const continuation = useRef<() => void>()
   const paused = useRef(false)
+  const player = useRef<HTMLAudioElement>()
+  const fallbackVoice = useRef<string>()
+  const generating = useRef(false)
+  const releaseAudio = () => {
+    const audio = player.current
+    if (!audio) return
+    player.current = undefined
+    audio.onended = audio.onerror = null
+    audio.pause()
+    URL.revokeObjectURL(audio.src)
+    audio.removeAttribute('src')
+  }
   const engine = enabled ? window.speechSynthesis : undefined
   const voice = voices.find(voice => voice.voiceURI === prefs.uri) ?? voices[0]
   const cancel = () => {
     generation.current++
     clearTimeout(timer.current)
     continuation.current = undefined
+    releaseAudio()
+    if (generating.current) void window.bookshelf?.cancelVoice?.().catch(() => {})
+    generating.current = false
     if (speaking.current) engine?.cancel()
     if (paused.current) engine?.resume()
     paused.current = false
@@ -59,12 +74,17 @@ export function useNarration(enabled: boolean, controls: ControlsRef) {
   const pause = () => {
     paused.current = true
     if (speaking.current) engine?.pause()
+    player.current?.pause()
     setStatus('paused')
   }
   const resume = () => {
     paused.current = false
     setStatus('playing')
     if (speaking.current) engine?.resume()
+    const audio = player.current
+    if (audio) void audio.play().catch(() => {
+      if (player.current === audio && !paused.current) stop('No se pudo reanudar la voz.')
+    })
     const next = continuation.current
     continuation.current = undefined
     next?.()
@@ -100,19 +120,51 @@ export function useNarration(enabled: boolean, controls: ControlsRef) {
         timer.current = window.setTimeout(check, 100)
         return
       }
+      setFragment(text)
+      const advance = () => step(() => speak(chunks, page))
+      const renderLocally = async () => {
+        if (token !== generation.current) return
+        const render = window.bookshelf?.renderVoice
+        if (!render) return fail()
+        generating.current = true
+        try {
+          const bytes = await render(text, voice.name, voice.lang)
+          if (token !== generation.current) return
+          generating.current = false
+          fallbackVoice.current = voice.voiceURI
+          step(() => {
+            const audio = new Audio(URL.createObjectURL(new Blob([bytes], {type:'audio/wav'})))
+            player.current = audio
+            audio.playbackRate = prefs.rate
+            audio.onended = () => { releaseAudio(); advance() }
+            audio.onerror = () => { if (player.current === audio) fail() }
+            void audio.play().catch(() => {
+              if (player.current === audio && !paused.current) fail()
+            })
+          })
+        } catch { if (token === generation.current) fail() }
+      }
+      if (fallbackVoice.current === voice.voiceURI) {
+        void renderLocally()
+        return
+      }
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.voice = voice
       utterance.lang = voice.lang
       utterance.rate = prefs.rate
       utterance.onend = () => {
-        if (token !== generation.current) return
+        if (speaking.current !== utterance) return
         speaking.current = undefined
-        step(() => speak(chunks, page))
+        advance()
       }
-      utterance.onerror = () => { if (token === generation.current) fail() }
+      const fallback = () => {
+        if (speaking.current !== utterance || token !== generation.current) return
+        speaking.current = undefined
+        void renderLocally()
+      }
+      utterance.onerror = fallback
       speaking.current = utterance
-      setFragment(text)
-      try { engine.speak(utterance) } catch { fail() }
+      try { engine.speak(utterance) } catch { fallback() }
     }
     if (selection) speak(speechChunks(selection))
     else {

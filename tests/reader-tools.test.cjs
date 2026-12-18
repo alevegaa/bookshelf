@@ -121,3 +121,19 @@ test('vertical reading maps positions to the correct page after zoom and image d
   assert(tall.at(-1) < 33_000_000)
   assert.equal(stripIndex(tall, tall.at(-1) - 1), 2999)
 })
+
+test('Windows voice requests keep plain text separate from the voice parameters and validate the waveform', () => {
+  const {speechInput, validVoiceAudio} = require('../dist-electron/windowsSpeech')
+  const text = '¡Qué día! "hola"\n<speak>No es marcado</speak>'
+  assert.equal(speechInput(text, 'Voz local', 'es_ES'), 'Voz local\nes-ES\n' + text)
+  for (const invalid of ['', 'a'.repeat(201), 1, null]) assert.throws(() => speechInput(invalid, 'Voz', 'es-ES'))
+  assert.throws(() => speechInput(text, 'voz\nvoz', 'es'))
+  assert.throws(() => speechInput(text, 'voz', 'es\nES'))
+  const sample = Buffer.alloc(100)
+  assert.equal(validVoiceAudio(sample), false)
+  sample.write('RIFF', 0)
+  sample.writeUInt32LE(92, 4)
+  sample.write('WAVE', 8)
+  assert.equal(validVoiceAudio(sample), true)
+  assert.equal(validVoiceAudio(sample.subarray(0, 99)), false)
+})

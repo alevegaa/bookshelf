@@ -36,6 +36,10 @@ const api: LibraryApi = {
   metadataDetails: edition => ipcRenderer.invoke('metadata:details', edition),
   completeMetadata: id => ipcRenderer.invoke('metadata:complete', id),
   applyMetadata: (id, metadata, cover, force) => ipcRenderer.invoke('library:metadata', id, metadata, cover, force),
+  ...(process.platform === 'win32' && {
+    renderVoice: (text: string, name: string, lang: string) => ipcRenderer.invoke('reader:voice', text, name, lang),
+    cancelVoice: () => ipcRenderer.invoke('reader:stop-voice')
+  }),
   defineWord: word => ipcRenderer.invoke('reader:define', word),
   openDictionarySource: word => ipcRenderer.invoke('reader:source', word),
   setFullScreen: on => ipcRenderer.invoke('reader:fullscreen', on)

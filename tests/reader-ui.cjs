@@ -59,6 +59,15 @@ async function checkReader() {
       speechSynthesis.speak(probe)
     })
   }
+  let audioEvidence = 'not Windows'
+  if (window.bookshelf.renderVoice) {
+    const wav = await window.bookshelf.renderVoice('Esta es una prueba de voz.', local[0]?.name || 'Windows', local[0]?.lang || 'es-ES')
+    const decoded = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(wav)
+    if (decoded.duration < .2 || !decoded.getChannelData(0).some(sample => Math.abs(sample) > .005)) {
+      throw new Error('Empty synthesized audio')
+    }
+    audioEvidence = decoded.duration.toFixed(2) + ' s non-silent audio'
+  }
   await action('Cerrar controles de voz')
   const paragraph = await until(() => page()?.querySelector('p'), 'paragraph')
   const range = paragraph.ownerDocument.createRange()
@@ -92,7 +101,7 @@ async function checkReader() {
   document.dispatchEvent(new KeyboardEvent('keydown', {key:'End'}))
   await until(() => find('.reader-page-jump input')?.value === '5' && find('.comic-strip img[alt="Página 5"]'), 'last page')
   await action('Biblioteca')
-  return {localVoices:local.length, nativeSpeech}
+  return {localVoices:local.length, nativeSpeech, audioEvidence}
 }
 
 async function start() {
@@ -107,7 +116,7 @@ async function start() {
     win.webContents.once('did-finish-load', async () => {
       try {
         const result = await win.webContents.executeJavaScript('(' + checkReader.toString() + ')()', true)
-        console.log('Verified reader UI for EPUB, PDF and CBR. Local voices detected:', result.localVoices, 'Native speech:', result.nativeSpeech)
+        console.log('Verified reader UI for EPUB, PDF and CBR. Local voices detected:', result.localVoices, 'Native speech:', result.nativeSpeech, 'Offline audio:', result.audioEvidence)
         app.exit(0)
       } catch (error) { fail(error) }
     })
