@@ -18,6 +18,20 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Modo de estudio en la versión 1.7.0
+
+Abre **Modo de estudio** en la barra lateral o pulsa el icono del temporizador dentro de un EPUB, PDF, CBR o CBZ. Puedes estudiar con BookShelf abierto aunque no estés leyendo un libro.
+
+1. Elige **Pomodoro** (25/5), **Doble** (50/10), **Equilibrado** (52/17) o **Personalizado**. Ajusta los minutos de estudio y descanso entre 1 y 480.
+2. Indica cuántos **ciclos** quieres hacer (de 1 a 999). Revisa la duración total y decide si quieres avisos sonoros y un descanso al final del último ciclo.
+3. Pulsa **Empezar sesión**. Con 23 minutos de estudio y 7 de descanso durante 4 ciclos, dedicarás 1 h 32 min al estudio y 28 min al descanso. Si desactivas el último descanso, la sesión termina tras 1 h 53 min.
+
+La burbuja muestra el ciclo y el tiempo restante. El anillo se vacía en cada intervalo y cambia de azul a verde al descansar. Arrástrala para moverla o pulsa sobre ella para pausar, reanudar, saltar un intervalo o terminar la sesión. Los ciclos avanzan automáticamente. Al terminar puedes repetir el mismo plan.
+
+El temporizador sigue activo al cambiar de libro, al minimizar BookShelf y en el modo concentración (**F**) y la pantalla completa (**F11**). En estas dos vistas, mueve el ratón para ver el temporizador junto al botón **Salir**. Si bloqueas o suspendes el equipo, pulsa **Reanudar** cuando vuelvas. Cerrar la aplicación termina la sesión y conserva tus preferencias en el equipo.
+
+Las pausas y los descansos quedan fuera de las estadísticas de lectura. La lectura en voz alta se pausa al entrar en un descanso y puedes reanudarla desde sus controles.
+
 ## Novedades de la versión 1.6.0
 
 ### Colecciones inteligentes

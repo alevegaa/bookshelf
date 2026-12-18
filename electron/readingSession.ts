@@ -8,6 +8,7 @@ export class ReadingSession {
   private id = ''
   private pages: string[] = []
   private focused = false
+  private blocked = false
   private start = 0
   private lastInput = 0
   private counted = false
@@ -29,13 +30,22 @@ export class ReadingSession {
     this.restart(now)
   }
 
+  block(blocked: boolean, now = Date.now()) {
+    if (this.blocked === blocked) return
+    this.flush(now)
+    this.blocked = blocked
+    // A scheduled restart is not user input. Preserve the idle cutoff and
+    // don't award the same open page again after every break.
+    this.start = now
+  }
+
   private restart(now: number) {
     this.start = this.lastInput = now
     this.counted = false
   }
 
   interact(now = Date.now()) {
-    if (!this.focused || !this.pages.length) return
+    if (this.blocked || !this.focused || !this.pages.length) return
     if (now > this.lastInput + idleMs || now < this.start) {
       this.flush(now)
       this.restart(now)
@@ -44,7 +54,7 @@ export class ReadingSession {
   }
 
   flush(now = Date.now()) {
-    if (!this.focused || !this.pages.length) return
+    if (this.blocked || !this.focused || !this.pages.length) return
     if (now < this.start) return this.restart(now)
     const end = Math.min(now, this.lastInput + idleMs)
     if (!this.counted && end - this.start < dwellMs) return

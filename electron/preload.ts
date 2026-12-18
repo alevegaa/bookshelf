@@ -1,8 +1,16 @@
 import type { AchievementSnapshot } from './achievements'
+import type { StudyState } from './study'
 import { contextBridge, ipcRenderer } from 'electron'
 import type { LibraryApi, UpdateStatus } from './types'
 
 const api: LibraryApi = {
+  getStudy: () => ipcRenderer.invoke('study:get'),
+  studyCommand: command => ipcRenderer.invoke('study:command', command),
+  onStudyChanged: listener => {
+    const receive = (_event: Electron.IpcRendererEvent, state: StudyState | null) => listener(state)
+    ipcRenderer.on('study:changed', receive)
+    return () => { ipcRenderer.removeListener('study:changed', receive) }
+  },
   getAchievements: () => ipcRenderer.invoke('achievements:get'),
   onAchievementsChanged: listener => {
     const receive = (_event: Electron.IpcRendererEvent, state: AchievementSnapshot) => listener(state)

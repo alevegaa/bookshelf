@@ -1,6 +1,6 @@
 import { isComic } from '../../electron/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Minus, Plus, BookOpen, ListTree, Search, Bookmark, Highlighter, SlidersHorizontal, Maximize, Minimize, Trash2, X, StickyNote, Quote, BookA, Volume2, Focus } from 'lucide-react'
+import { ArrowLeft, Minus, Plus, BookOpen, ListTree, Search, Bookmark, Highlighter, SlidersHorizontal, Maximize, Minimize, Trash2, X, StickyNote, Quote, BookA, Volume2, Focus, Timer } from 'lucide-react'
 import type { Annotation, Book, BookPatch, BookQuote, HighlightColor, Location } from '../../electron/types'
 import { journalLimits } from '../../electron/types'
 import { dictionaryWord } from '../../electron/readerTools'
@@ -14,7 +14,7 @@ import { colorNames, defaults, emptyControls, highlightColors } from './model'
 import type { ReaderSettings, SearchHit, TextSelection, PageInfo } from './model'
 import './reader.css'
 
-export interface ReaderProps { book:Book; backLabel?:'Inicio'|'Biblioteca'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
+export interface ReaderProps { book:Book; openStudy:()=>void; studyBreak:boolean; backLabel?:'Inicio'|'Biblioteca'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
 type Panel = 'toc'|'search'|'marks'|'dictionary'|null
 function loadSettings(comic:boolean): ReaderSettings {
   try {
@@ -43,7 +43,7 @@ function PdfPageJump({info,jump}:{info:PageInfo;jump:(page:number)=>void}){
   }
   return <label className="reader-page-jump" title="Ir a la página"><input aria-label="Ir a la página" type="number" min={1} max={info.total} value={editing?draft:String(info.current)} onFocus={()=>{editingRef.current=true;setDraft(String(info.current));setEditing(true)}} onChange={event=>setDraft(event.currentTarget.value)} onBlur={event=>submit(event.currentTarget.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();submit(event.currentTarget.value);event.currentTarget.blur()}}}/><span> / {info.total}</span></label>
 }
-export function Reader({book,backLabel='Biblioteca',onPosition,onClose,onQuote}:ReaderProps) {
+export function Reader({book,openStudy,studyBreak,backLabel='Biblioteca',onPosition,onClose,onQuote}:ReaderProps) {
   const [data,setData]=useState<ArrayBuffer>()
   const [error,setError]=useState('')
   const [trackingError, setTrackingError] = useState(false)
@@ -87,6 +87,10 @@ export function Reader({book,backLabel='Biblioteca',onPosition,onClose,onQuote}:
   const callback=useRef(onPosition)
   callback.current=onPosition
   const audio=useNarration(book.format==='epub', controls)
+  useEffect(()=>{
+    // Leave resuming the narration to the reader, even when the next cycle starts.
+    if(studyBreak && audio.status==='playing') audio.pause()
+  },[studyBreak])
   const focusRef=useRef(focus)
   const leaveFocus=useCallback(()=>{
     if (focusRef.current==='fullscreen') void window.bookshelf?.setFullScreen(false).catch(()=>{})
@@ -183,6 +187,7 @@ export function Reader({book,backLabel='Biblioteca',onPosition,onClose,onQuote}:
   }
   const togglePanel=(value:Panel)=>{setPanel(old=>old===value?null:value);setSettingsOpen(false);setVoiceOpen(false)}
   const selectedWord=dictionaryWord(selection?.text)
+  const studyButton=<button className="reader-button" onClick={openStudy} title="Modo de estudio" aria-label="Modo de estudio"><Timer size={18}/></button>
   const scale=book.format==='epub'?settings.epubScale:settings.pdfScale
   const changeScale=(delta:number)=>setSettings(s=>book.format==='epub'?{...s,epubScale:Math.min(200,Math.max(70,s.epubScale+delta))}:{...s,pdfScale:Math.min(300,Math.max(50,s.pdfScale+delta))})
   const patchSettings=(patch:Partial<ReaderSettings>)=>setSettings(s=>({...s,...patch}))
@@ -207,13 +212,17 @@ export function Reader({book,backLabel='Biblioteca',onPosition,onClose,onQuote}:
         {(book.format==='pdf'||comic)&&pageInfo&&<PdfPageJump info={pageInfo} jump={page=>controls.current.jump({kind:book.format==='epub'?'pdf':book.format,page})}/>}
         <div className="reader-zoom"><button onClick={()=>changeScale(-10)} disabled={scale<=(book.format==='epub'?70:50)} aria-label="Reducir tamaño"><Minus size={17}/></button><button className="scale-reset" title="Restablecer tamaño" onClick={()=>patchSettings(book.format==='epub'?{epubScale:100}:{pdfScale:100})}>{scale}%</button><button onClick={()=>changeScale(10)} disabled={scale>=(book.format==='epub'?200:300)} aria-label="Aumentar tamaño"><Plus size={17}/></button></div>
         <button className={'reader-button '+(settingsOpen?'active':'')} onClick={()=>{setSettingsOpen(v=>!v);setVoiceOpen(false)}} title="Ajustes de lectura" aria-label="Ajustes de lectura" aria-expanded={settingsOpen} aria-controls={settingsOpen?'reader-settings':undefined}><SlidersHorizontal size={18}/></button>
+        {studyButton}
         <button className="reader-button" onClick={()=>toggleFocus(false)} title="Modo concentración (F)" aria-label="Modo concentración"><Focus size={18}/></button>
         <button className="reader-button" onClick={()=>toggleFocus(true)} title="Pantalla completa (F11)" aria-label="Pantalla completa"><Maximize size={18}/></button>
       </div>
     </header>}
-    {focus&&<button className={'focus-exit reader-button'+(progressVisible?' visible':'')} onClick={leaveFocus}
-      aria-label={focus==='fullscreen'?'Salir de pantalla completa':'Salir del modo concentración'}>
-      <Minimize size={18}/> Salir · Esc</button>}
+    {focus&&<div className={'focus-exit'+(progressVisible?' visible':'')} onPointerMove={activity}>
+      {studyButton}
+      <button className="reader-button" onClick={leaveFocus}
+        aria-label={focus==='fullscreen'?'Salir de pantalla completa':'Salir del modo concentración'}>
+        <Minimize size={18}/> Salir · Esc</button>
+    </div>}
     <div className="reader-body" onPointerMove={focus?activity:undefined} onPointerDown={focus?activity:undefined}>
       {voiceOpen&&!focus&&<NarrationPanel audio={audio} close={()=>setVoiceOpen(false)} selected={selection?.text}/>}
       {panel==='dictionary'&&!focus&&<DictionaryPanel initial={selectedWord} close={()=>setPanel(null)}/>}
