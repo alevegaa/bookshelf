@@ -1,0 +1,62 @@
+name: Publish Windows 1.6.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-windows-1.6.0.yml']
+
+# Promote the exact Windows installer tested in PR #11 (run 50299695526).
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: 127efaf3b00f8bc92bc5706c9d95537b4d89e1f2
+      INSTALLER: BookShelf.Setup.1.6.0.exe
+    steps:
+      - name: Verify the tested archive and the installer checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = "56d2f4c5b7ef87513c13f80e3d391f2ff7e8e9f5"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17227124409/zip" -o tested.zip
+          echo '94ede81fe64cd5152efa744574abc6679acb2e59bc94e3bb67917e06ee459537  tested.zip' | sha256sum --check
+          unzip -p tested.zip 'BookShelf Setup 1.6.0.exe' > "$INSTALLER"
+          expected=$(unzip -p tested.zip SHA256.txt | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  $INSTALLER" > SHA256.txt
+          sha256sum --check SHA256.txt
+          cat SHA256.txt
+      - name: Publish stable Windows release
+        shell: bash
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Novedades de BookShelf 1.6.0
+
+          - **Colecciones inteligentes.** Pulsa **+** junto a **Colecciones** y elige **Inteligente**. Combina filtros y revisa la vista previa. Los libros entran y salen automáticamente cuando cambian sus datos. Tus colecciones manuales mantienen su selección.
+          - **Cómics CBZ.** Importa un CBZ desde **Añadir libros**. Puedes usar doble página, lectura de derecha a izquierda o desplazamiento vertical continuo, guardar marcadores y añadir notas.
+          - **Exportación a CSV y JSON.** Abre **Configuración → Exportar**. Puedes incluir reseñas, frases, anotaciones y marcadores si lo deseas. Para trasladar los archivos de los libros y sus portadas, usa **Copias de seguridad**.
+          - **Temas personalizados.** En **Configuración → Apariencia → Crear tema**, ajusta seis colores y guarda tus paletas con nombre. Los seis temas originales siguen disponibles y el lector conserva sus ajustes independientes.
+
+          ## Actualización para Windows de 64 bits
+
+          En BookShelf abre **Configuración → Actualizaciones → Buscar actualizaciones**. También puedes descargar **BookShelf.Setup.1.6.0.exe** y elegir conservar tus datos. El instalador sigue sin firma digital, por lo que Windows puede mostrar un aviso de editor desconocido.
+          NOTES
+          gh release create v1.6.0 "$INSTALLER" SHA256.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" --title "BookShelf 1.6.0" --notes-file notes.md --latest
+      - name: Check the public Windows download against the tested installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.6.0"
+          mkdir public
+          for file in "$INSTALLER" SHA256.txt; do
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 4 "$url/$file" -o "public/$file"
+            cmp "$file" "public/$file"
+          done
+          (cd public && sha256sum --check SHA256.txt)
