@@ -19,5 +19,6 @@ const speech = candidates.find(path => existsSync(path))
 if (!speech) throw new Error('No se encontró System.Speech de .NET Framework para Windows.')
 execFileSync(join(framework, 'csc.exe'), [
   '/nologo', '/target:exe', '/optimize+', '/platform:x64', '/reference:' + speech,
-  '/out:dist-electron/BookShelfSpeech.exe', 'scripts/BookShelfSpeech.cs'
+  '/out:' + join(__dirname, '..', 'dist-electron', 'BookShelfSpeech.exe'),
+  join(__dirname, 'BookShelfSpeech.cs')
 ], {stdio:'inherit', windowsHide:true})
