@@ -1,14 +1,22 @@
 # BookShelf
 
-Biblioteca electrónica personal con almacenamiento local. Instalador disponible para Windows de 64 bits.
+Biblioteca electrónica personal para Windows y macOS. Los libros y las anotaciones se guardan en tu equipo.
 
 ## Descargar BookShelf
 
-**[Descargar el instalador para Windows](https://github.com/alevegaa/bookshelf/releases/latest)**
+Abre la [última versión de BookShelf](https://github.com/alevegaa/bookshelf/releases/latest) y elige el archivo correspondiente en **Assets**. No necesitas instalar Node.js ni Git.
 
-Abre la última versión publicada y descarga el archivo `.exe` desde **Assets**. No necesitas Node.js ni Git.
+| Equipo | Archivo |
+| --- | --- |
+| Windows de 64 bits | `BookShelf.Setup.X.Y.Z.exe` |
+| Mac con chip de Apple (serie M) | `BookShelf-X.Y.Z-mac-arm64.dmg` |
+| Mac con procesador Intel | `BookShelf-X.Y.Z-mac-x64.dmg` |
 
-Ejecuta el instalador y sigue las instrucciones. Si ya tienes BookShelf, puedes conservar tu biblioteca o iniciar una instalación limpia. El instalador no está firmado digitalmente; Windows puede mostrar una advertencia.
+En **Windows**, ejecuta el instalador. Si ya tienes BookShelf, puedes conservar tu biblioteca o iniciar una instalación limpia. Windows puede mostrar una advertencia porque el instalador no tiene firma digital.
+
+En **macOS**, abre el menú Apple y selecciona **Acerca de este Mac** para identificar el chip o el procesador. Abre el archivo `.dmg`, arrastra **BookShelf** a **Aplicaciones** y expulsa la imagen de disco. Abre la app desde **Aplicaciones**. Para actualizar, cierra BookShelf y sustituye la aplicación por la versión nueva. Las actualizaciones automáticas solo están disponibles en Windows.
+
+Los paquetes de Mac llevan una firma local, sin Developer ID ni notarización de Apple. Si macOS bloquea la apertura, consulta la [guía de seguridad de Apple](https://support.apple.com/es-es/guide/mac-help/-mh40616/mac). Junto a cada imagen de disco hay un archivo `.dmg.sha256` para comprobar la integridad de la descarga.
 
 ## Actualizaciones en Windows desde la versión 1.1.0
 
