@@ -45,10 +45,6 @@ jobs:
       - run: npm test
       - run: npm audit --audit-level=high
       - run: npm run build
-      - name: Test the readers and study tools
-        run: |
-          python3 tests/make-fixtures.py
-          ./node_modules/.bin/electron tests/reader-ui.cjs
       - name: Create the application and disk image with an ad hoc signature
         run: |
           node scripts/generate-icon.cjs
@@ -68,6 +64,10 @@ jobs:
           node tests/mac-launch.cjs "$executable"
           cd release
           shasum -a 256 "$DMG" > "$DMG.sha256"
+      - name: Test the readers and study tools
+        run: |
+          python3 tests/make-fixtures.py
+          ./node_modules/.bin/electron tests/reader-ui.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}

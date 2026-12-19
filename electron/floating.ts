@@ -47,8 +47,14 @@ export function floatingTimer(rendererUrl:string, main:()=>BrowserWindow|undefin
     panel.webContents.on('render-process-gone',()=>panel.destroy())
     panel.once('closed',()=>{win=undefined;changed()})
     try {
+      // Order the transparent panel on screen without taking keyboard focus.
+      // macOS may defer rendering a completely hidden secondary window.
+      if (process.platform === 'darwin') panel.showInactive()
       await panel.loadURL(url)
-      if (!panel.isDestroyed()) {panel.showInactive();changed()}
+      if (!panel.isDestroyed()) {
+        if (process.platform !== 'darwin') panel.showInactive()
+        changed()
+      }
     } catch (error) {
       if (!panel.isDestroyed()) panel.destroy()
       throw error

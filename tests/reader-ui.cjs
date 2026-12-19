@@ -106,7 +106,7 @@ async function checkReader() {
   await until(async () => {
     const s = await window.bookshelf.getStudy()
     return s?.pinned && s.deadline===null
-  }, 'pause from the external timer')
+  }, 'pause from the external timer', 600)
   await window.bookshelf.pinStudy(false)
   await until(() => find('.study-float[data-paused=true]'), 'back from desktop timer')
   await action('Controles del temporizador')
@@ -298,7 +298,13 @@ async function start() {
   if (repeated.books.length !== 4 || repeated.duplicates.length !== 1) throw new Error('Duplicate import was not prevented')
   for (const book of books) await library.applyMetadata(book.id, {title:book.format.toUpperCase(), author:'BookShelf'}, null)
   app.on('browser-window-created', (_event, panel) => {
+    const opened = Date.now()
+    const trace = event => console.log('Window', panel.id, event, Date.now() - opened, 'ms')
+    panel.webContents.once('dom-ready', () => trace('DOM ready'))
+    panel.webContents.once('did-fail-load', (_, code, reason) => trace(reason + ' ' + code))
+    panel.webContents.once('render-process-gone', (_, details) => trace(details.reason))
     panel.webContents.once('did-finish-load',async()=>{
+      trace('loaded')
       if (!panel.webContents.getURL().endsWith('#timer')) return
       try {
         if (process.platform==='win32' && !panel.isAlwaysOnTop()) throw new Error('External timer not pinned')
