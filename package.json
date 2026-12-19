@@ -65,7 +65,10 @@
       "icon": "resources/icon.ico"
     },
     "mac": {
-      "target": "dmg"
+      "target": "dmg",
+      "icon": "resources/icon.icns",
+      "category": "public.app-category.books",
+      "artifactName": "BookShelf-${version}-mac-${arch}.${ext}"
     },
     "linux": {
       "target": "AppImage"

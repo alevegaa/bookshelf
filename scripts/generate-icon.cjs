@@ -1,7 +1,7 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const sizes=[16,32,48,64,128,256]
-const images=sizes.map(n=>{
+function render(n) {
  const stride=Math.ceil(n/32)*4
  const b=Buffer.alloc(40+n*n*4+stride*n)
  b.writeUInt32LE(40,0);b.writeInt32LE(n,4);b.writeInt32LE(n*2,8);b.writeUInt16LE(1,12);b.writeUInt16LE(32,14)
@@ -19,7 +19,12 @@ const images=sizes.map(n=>{
   const [r,g,bl,a]=sums.map(v=>Math.round(v/16));const o=40+((n-1-y)*n+x)*4;b[o]=bl;b[o+1]=g;b[o+2]=r;b[o+3]=a
  }
  return b
-})
+}
+if (process.platform === 'darwin') {
+  require('./mac-icon.cjs')(render, path.join(__dirname, '../resources/icon.icns'))
+  return
+}
+const images = sizes.map(render)
 const header=Buffer.alloc(6+16*sizes.length);header.writeUInt16LE(1,2);header.writeUInt16LE(sizes.length,4)
 let offset=header.length
 sizes.forEach((n,i)=>{const o=6+i*16;header[o]=n===256?0:n;header[o+1]=header[o];header.writeUInt16LE(1,o+4);header.writeUInt16LE(32,o+6);header.writeUInt32LE(images[i].length,o+8);header.writeUInt32LE(offset,o+12);offset+=images[i].length})

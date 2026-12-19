@@ -34,7 +34,7 @@ function createWindow(trackReading: (win: BrowserWindow) => void) {
   })
   mainWindow = win
   trackReading(win)
-  win.setMenuBarVisibility(false)
+  if (process.platform !== 'darwin') win.setMenuBarVisibility(false)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event, url) => { if (url !== rendererUrl) event.preventDefault() })
   win.webContents.on('will-attach-webview', event => event.preventDefault())
@@ -48,7 +48,13 @@ async function start() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('achievements:changed', state)
   })
   await library.init()
-  Menu.setApplicationMenu(null)
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }
+    ]))
+  } else {
+    Menu.setApplicationMenu(null)
+  }
   // Books are untrusted local documents. Prevent remote HTTP(S) requests from
   // their contents; only the Vite development origin is allowed in development.
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {

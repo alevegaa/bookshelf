@@ -1,55 +1,127 @@
-name: Publish macOS 1.0.0
+name: Build and publish BookShelf for macOS
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/release-macos.yml'
     branches: [main]
+    paths: ['.github/workflows/release-macos.yml']
+
 permissions:
   contents: read
+
+concurrency:
+  group: bookshelf-macos-release
+  cancel-in-progress: false
+
 jobs:
   build:
-    runs-on: macos-latest
     strategy:
+      fail-fast: false
       matrix:
-        arch: [arm64, x64]
+        include:
+          - { arch: arm64, runner: macos-latest, cpu: arm64 }
+          - { arch: x64, runner: macos-15-intel, cpu: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: v1.0.0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+      - id: version
+        run: |
+          test "$(uname -m)" = "${{ matrix.cpu }}"
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "DMG=BookShelf-$version-mac-$ARCH.dmg" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm test
       - run: npm audit --audit-level=high
-      - run: node scripts/generate-icon.cjs
       - run: npm run build
-      - run: npx electron-builder --mac --${{ matrix.arch }} --publish never -c.mac.identity=null -c.mac.icon=resources/icon.ico '-c.artifactName=BookShelf-1.0.0-mac-${arch}.${ext}'
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - run: |
+      - name: Test the readers and study tools
+        run: |
+          python3 tests/make-fixtures.py
+          ./node_modules/.bin/electron tests/reader-ui.cjs
+      - name: Create the application and disk image with an ad hoc signature
+        run: |
+          node scripts/generate-icon.cjs
+          ./node_modules/.bin/electron-builder --mac dmg --"$ARCH" --publish never -c.mac.identity=-
+      - name: Verify the disk image and launch a copy of the app
+        run: |
+          set -euo pipefail
+          hdiutil verify "release/$DMG"
+          mountpoint=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mountpoint" "release/$DMG"
+          trap 'hdiutil detach "$mountpoint"' EXIT
+          app="$RUNNER_TEMP/BookShelf.app"
+          ditto "$mountpoint/BookShelf.app" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          executable="$app/Contents/MacOS/BookShelf"
+          lipo "$executable" -verify_arch "${{ matrix.cpu }}"
+          node tests/mac-launch.cjs "$executable"
           cd release
-          for f in *.dmg; do shasum -a 256 "$f" > "$f.sha256"; done
+          shasum -a 256 "$DMG" > "$DMG.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}
+          compression-level: 0
           path: |
             release/*.dmg
-            release/*.sha256
+            release/*.dmg.sha256
           if-no-files-found: error
   publish:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           pattern: macos-*
           merge-multiple: true
           path: installers
-      - run: gh release upload v1.0.0 installers/*.dmg installers/*.sha256 --repo "$GITHUB_REPOSITORY"
+      - name: Add verified Mac downloads to the existing release
+        working-directory: installers
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          gh release view "$tag" --json isDraft,isPrerelease,assets,body > release.json
+          jq -e '(.isDraft or .isPrerelease) | not' release.json
+          files=()
+          for arch in arm64 x64; do
+            dmg="BookShelf-$VERSION-mac-$arch.dmg"
+            sha256sum --check "$dmg.sha256"
+            files+=("$dmg" "$dmg.sha256")
+          done
+          gh release upload "$tag" "${files[@]}"
+          mkdir downloaded
+          for file in "${files[@]}"; do
+            curl -fsSL --retry 4 --retry-all-errors --max-time 180 \
+              "https://github.com/$GH_REPO/releases/download/$tag/$file" -o "downloaded/$file"
+            cmp "$file" "downloaded/$file"
+          done
+          (cd downloaded && sha256sum --check *.dmg.sha256)
+          jq -r .body release.json > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ## Instalación en macOS
+
+          En el menú Apple, abre **Acerca de este Mac**. Si aparece un chip de Apple, descarga el archivo **arm64.dmg**. Si aparece un procesador Intel, elige **x64.dmg**. Abre el disco y arrastra **BookShelf** a **Aplicaciones**.
+
+          Esta versión tiene firma local, sin Developer ID ni notarización de Apple. macOS puede bloquear la primera apertura. Las actualizaciones en Mac se instalan manualmente.
+          NOTES
+          gh release edit "$tag" --notes-file notes.md

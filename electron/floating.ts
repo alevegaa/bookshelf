@@ -39,7 +39,7 @@ export function floatingTimer(rendererUrl:string, main:()=>BrowserWindow|undefin
         nodeIntegration:false,webSecurity:true,backgroundThrottling:false}
     })
     win=panel
-    panel.setMenuBarVisibility(false)
+    if (process.platform !== 'darwin') panel.setMenuBarVisibility(false)
     panel.setAlwaysOnTop(true,'floating')
     panel.webContents.setWindowOpenHandler(()=>({action:'deny'}))
     panel.webContents.on('will-navigate',e=>e.preventDefault())
