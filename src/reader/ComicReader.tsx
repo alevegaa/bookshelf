@@ -61,6 +61,7 @@ function PagedComicReader({book,settings,controls,onPosition,progress,progressVi
   const save=useRef(onPosition);save.current=onPosition
   const report=useRef(onPageInfo);report.current=onPageInfo
   const lastSaved=useRef('')
+  const motion=useRef<'next'|'back'|'layout'>('layout')
   const spread=settings.spread&&size.width>=580
   const anchor=spread&&page>1&&page%2===1?page-1:page
   const last=spread&&anchor>1?Math.min(anchor+1,total):anchor
@@ -89,8 +90,8 @@ function PagedComicReader({book,settings,controls,onPosition,progress,progressVi
     controls.current={
       next:physical=>{
         const forward=physical*(settings.direction==='rtl'?-1:1)>0
-        if(forward){if(last<total)setPage(last+1)}
-        else if(anchor>1)setPage(Math.max(1,anchor-(spread?2:1)))
+        if(forward){if(last<total){motion.current='next';setPage(last+1)}}
+        else if(anchor>1){motion.current='back';setPage(Math.max(1,anchor-(spread?2:1)))}
       },
       jump:location=>{if(location.kind===kind&&Number.isSafeInteger(location.page))setPage(Math.max(1,Math.min(total,location.page)))},
       search:async()=>[]
@@ -99,11 +100,12 @@ function PagedComicReader({book,settings,controls,onPosition,progress,progressVi
   },[controls,settings.direction,anchor,last,total,spread])
   useEffect(()=>{
     viewport.current?.scrollTo({top:0,left:0})
-    if(total)report.current({current:anchor,total})
+    if(total)report.current({current:anchor,total,bookPages:total-anchor+1})
   },[anchor,total])
   useEffect(()=>{
     if(!total||!pages.every(p=>loaded.has(p))){onPages([]);return}
-    onPages(pages.map(String))
+    onPages(pages.map(String),{turn:motion.current})
+    motion.current='layout'
     if(lastSaved.current===shown)return
     lastSaved.current=shown
     save.current({location:{kind,page:anchor},progress:Math.round(last/total*100),status:last===total?'Leído':'En lectura'})
@@ -184,9 +186,9 @@ function VerticalComicReader({book, settings, controls, onPosition, onPageInfo, 
   }, [controls, current, total, size.height])
 
   useEffect(() => {
-    onPageInfo({current, total})
+    onPageInfo({current,total,bookPages:total-current+1})
     if (current !== decodedPage) { onPages([]); return }
-    onPages([String(current)])
+    onPages([String(current)],{turn:'next'})
     save.current({location:{kind, page:current}, progress:Math.round(current / total * 100),
       status:current === total ? 'Leído' : 'En lectura'})
   }, [current, decodedPage, total, onPageInfo, onPages])

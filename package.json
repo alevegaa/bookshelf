@@ -1,6 +1,6 @@
 {
   "name": "bookshelf",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "description": "A local-first ebook library for desktop",
   "main": "dist-electron/main.js",
@@ -12,7 +12,7 @@
     "package": "npm run build && node scripts/generate-icon.cjs && electron-builder",
     "build:electron": "tsc -p electron/tsconfig.json && node scripts/build-voice.cjs",
     "test:reader": "python tests/make-fixtures.py && electron tests/reader-ui.cjs",
-    "test": "npm run build:electron && node --test tests/library.test.cjs tests/updates.test.cjs tests/reading.test.cjs tests/home.test.cjs tests/metadata.test.cjs tests/reader-tools.test.cjs tests/duplicates.test.cjs tests/achievements.test.cjs tests/collections-export.test.cjs tests/cbz.test.cjs tests/study.test.cjs tests/learning.test.cjs"
+    "test": "npm run build:electron && node --test tests/library.test.cjs tests/updates.test.cjs tests/reading.test.cjs tests/home.test.cjs tests/metadata.test.cjs tests/reader-tools.test.cjs tests/duplicates.test.cjs tests/achievements.test.cjs tests/collections-export.test.cjs tests/cbz.test.cjs tests/study.test.cjs tests/learning.test.cjs tests/reading-extras.test.cjs"
   },
   "dependencies": {
     "epubjs": "0.3.93",
@@ -25,6 +25,8 @@
     "yauzl": "3.4.0"
   },
   "devDependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/spa": "1.0.0",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
@@ -35,6 +37,8 @@
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "jszip": "3.10.2",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0",
     "typescript": "~5.7.2",
     "vite": "^6.0.5",
     "wait-on": "^8.0.1"

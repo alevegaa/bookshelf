@@ -4,6 +4,7 @@ import { BookCheck, BookOpen, CalendarDays, ChevronDown, CircleHelp, Clock3, Fla
 import type { Book, LibraryApi } from '../../electron/types'
 import { summarize, yearsWithData, type Summary } from '../../electron/readingStats'
 import { count, duration, monthNames, number } from './format'
+import { HistoryPanel } from './History'
 import { ReadingGoal } from './ReadingGoal'
 import { useReadingHistory } from './useReadingHistory'
 import { AnnualRecap, RecapBanner } from './AnnualRecap'
@@ -78,7 +79,7 @@ function ReadingHelp({ close }: { close: () => void }) {
       <button className="edit-goal" aria-label="Cerrar" onClick={close}><X size={18}/></button>
     </header>
     <dl>
-      <dt>Libros terminados</dt><dd>Al llegar al final o marcar «Leído», se guarda la fecha. Puedes corregirla en Detalles. Cada libro cuenta una vez. Cambiar manualmente el estado quita esa fecha.</dd>
+      <dt>Libros terminados</dt><dd>Al llegar al final o marcar «Leído», se guarda la fecha. Puedes corregirla en Detalles. Para volver al principio y conservar la fecha, pulsa «Empezar relectura». Cada finalización registrada cuenta para el objetivo de su año. Cambiar manualmente el estado quita la fecha actual.</dd>
       <dt>Páginas y tiempo</dt><dd>Una página debe estar visible al menos tres segundos. Cuenta una vez por libro y día, aunque vuelvas atrás. En EPUB el recuento es orientativo porque el texto se adapta a la pantalla.</dd>
       <dd>El tiempo incluye las relecturas. Se pausa al salir del lector, al cambiar de ventana y tras cinco minutos de inactividad.</dd>
       <dt>Media y rachas</dt><dd>La media se calcula sobre los días con lectura registrada. La media por día natural incluye los días sin leer desde el 1 de enero. La racha sigue activa si leíste hoy o ayer, incluso al cambiar de año.</dd>
@@ -92,6 +93,7 @@ export function Statistics({ books, api, editBook }: Props) {
   const { today, history, setHistory, error } = useReadingHistory(api)
   const currentYear = Number(today.slice(0, 4))
   const [year, setYear] = useState(currentYear)
+  const [showHistory,setShowHistory]=useState(false)
   const [help, setHelp] = useState(false)
   const [recap, setRecap] = useState(false)
   const data = useMemo(() => history && summarize(books, history, year, today), [history, books, year, today])
@@ -111,6 +113,8 @@ export function Statistics({ books, api, editBook }: Props) {
     <div className="content">
       <header className="stats-heading">
         <h1>Estadísticas<span>.</span></h1>
+        <button className="tool-btn" style={{marginLeft:'auto'}} aria-pressed={showHistory}
+          onClick={()=>setShowHistory(!showHistory)}><CalendarDays size={15}/>{showHistory?'Resumen':'Historial'}</button>
         <label className="year-picker"><CalendarDays size={16}/>{year}<ChevronDown size={15}/>
           <select aria-label="Año de lectura" value={year} onChange={event => setYear(Number(event.target.value))}>
             {!years.includes(year) && <option>{year}</option>}
@@ -119,6 +123,7 @@ export function Statistics({ books, api, editBook }: Props) {
         </label>
       </header>
       {!api && <p className="library-notice">Abre la aplicación de escritorio para registrar tus lecturas y guardar objetivos.</p>}
+      {showHistory?<HistoryPanel key={year} books={books} history={history!} year={year} editBook={editBook}/>:<>
       <div className="reading-totals">
         {cards.map(({ label, value, icon: Icon, detail }) => <section key={label} className="reading-panel">
           <h2><Icon size={16}/> {label}</h2><strong>{value}</strong><p>{detail}</p>
@@ -148,6 +153,7 @@ export function Statistics({ books, api, editBook }: Props) {
         <Rankings rows={data.genres}/>
       </div>
       <p className="stats-footnote"><LibraryBig size={15}/>{count(data.activeDays, 'día')} de lectura · {data.calendarAverage > 0 && data.calendarAverage < 0.05 ? 'Menos de 0,1' : number(data.calendarAverage)} páginas por día natural{data.epubPages ? ' · Paginación de EPUB orientativa' : ''}</p>
+      </>}
     </div>
     {recap && <AnnualRecap data={data} close={() => setRecap(false)}/>}
     {help && <ReadingHelp close={() => setHelp(false)}/>}

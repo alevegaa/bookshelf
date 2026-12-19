@@ -3,6 +3,7 @@ import { BookOpen, Check, GraduationCap, Globe2, ImagePlus, RefreshCw, Save, Tra
 import type { Book, BookPatch, Status, Collection } from '../electron/types'
 import { isbn, otherGenres, validPublication } from '../electron/metadata'
 import { localDay, validDay } from '../electron/readingStats'
+import { BookReadings } from './statistics/History'
 import { GenrePicker } from './GenrePicker'
 import { BookCover } from './BookCover'
 import { MetadataFinder, PreviewCover } from './MetadataFinder'
@@ -132,6 +133,13 @@ export function BookDetails({book, update, study, timed, read, close, refresh, c
                 onChange={e => edit({finishedOn:e.target.value || null})}/></label>}
               {status === 'Leído' && !date && <p className="wide">Añade la fecha para incluirlo en las estadísticas de ese año.</p>}
             </fieldset>
+            <BookReadings book={book} disabled={locked||!!discrepancy} timed={timed} read={read}
+              change={(patch,open)=>void run(async()=>{
+                if (dirty) await save()
+                await update(patch)
+                setMessage('Historial actualizado')
+                open?.()
+              })}/>
             <fieldset className="editor-collections" disabled={locked}><legend>Colecciones</legend>
               {collections.length ? <><div>{collections.map(c => <label key={c.id}>
                 <input type="checkbox" disabled={!!c.smart} checked={c.bookIds.includes(book.id)} onChange={e => void run(() =>

@@ -18,6 +18,30 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Mejoras de lectura en la versión 1.9.0
+
+### Ritmo y tiempo restante
+
+En la barra inferior del lector, pulsa **Tu ritmo de lectura** para ver cómo se calcula. Al avanzar, BookShelf mide las palabras visibles y el tiempo activo de las páginas que acabas de leer. Ignora los saltos rápidos, el tiempo en segundo plano, la narración y el estudio. Las primeras estimaciones usan tu ritmo en otros libros cuando está disponible. Si aún no hay datos, lee una página y avanza.
+
+- **EPUB** estima el tiempo hasta el final del libro y del capítulo según las palabras restantes desde la posición visible. El recuento del libro se completa en segundo plano. Los capítulos se delimitan con las secciones del EPUB y los enlaces del índice.
+- **PDF** muestra las palabras por minuto (ppm) cuando hay texto. Estima la duración por página y muestra el tiempo de capítulo cuando hay un índice con destinos de página.
+- **CBR y CBZ** usan segundos por página para estimar la duración del cómic. Cada formato conserva su propia media de tiempo por página.
+
+### Ambiente y movimiento
+
+Pulsa **Ambiente** y elige lluvia, chimenea, cafetería o bosque. Los sonidos se generan en el equipo, se pausan en los descansos y se detienen al cerrar el libro. Se recuerda el volumen. En **Paso de página** puedes elegir papel, deslizamiento o ningún efecto, y activar el sonido de papel. El desplazamiento continuo y el ajuste de movimiento reducido desactivan la animación.
+
+### Historial y relecturas
+
+Abre **Estadísticas → Historial** y elige el año. Filtra por título o autor y pulsa un libro para ver sus fechas. En **Detalles → Historial de lecturas** puedes registrar fechas anteriores, corregir registros o pulsar **Empezar relectura** en un libro terminado. La relectura comienza al principio y conserva las notas, las fechas anteriores y la posición de estudio. Cada finalización con fecha suma una lectura al objetivo de su año. Los logros por títulos distintos siguen contando cada libro una vez.
+
+### Buscar en libros
+
+Abre **Buscar en libros** en la barra lateral o pulsa **Ctrl + Mayús + F**. Escribe una palabra o frase. Se buscan coincidencias sin distinguir tildes o mayúsculas y se agrupan por libro. Puedes cancelar la búsqueda y conservar los resultados encontrados. Al abrir un pasaje en consulta, la posición guardada y la actividad de lectura se conservan hasta que eliges **Leer desde aquí** o **Estudiar desde aquí**.
+
+La opción **Incluir imágenes y documentos escaneados** utiliza Tesseract.js con modelos locales de español e inglés para los cómics, los PDF sin texto legible y las secciones de EPUB con imágenes y poco texto. Los resultados de imagen se identifican con **OCR**. Pueden contener errores, especialmente con tipografías decorativas, fondos complejos y otros idiomas. La búsqueda funciona sin conexión y conserva una caché temporal en memoria hasta salir del buscador.
+
 ## Centro de estudio en la versión 1.8.0
 
 En **Centro de estudio → Hoy** puedes seleccionar un libro, ver el plan del día y repasar las tarjetas pendientes. También puedes pulsar **Estudiar** en la ficha de un libro. Para leer por ocio, ábrelo desde **Inicio** o **Biblioteca** sin un temporizador activo.
@@ -141,7 +165,7 @@ La búsqueda de Inicio abre los resultados en Biblioteca. Las fechas y posicione
 
 Abre **Estadísticas** en la barra lateral y elige un año. El gráfico permite alternar entre libros terminados, páginas y tiempo de lectura. Selecciona un mes para ver los tres datos juntos.
 
-- **Fechas de finalización.** Al llegar al final de un libro o marcarlo como «Leído», se registra la fecha local. Volver a consultar el libro conserva esa fecha. Puedes añadirla o corregirla en **Detalles**. Los libros antiguos sin fecha aparecen agrupados en Estadísticas. Cada título tiene una sola fecha de finalización. Cambiar manualmente el estado a «Pendiente» o «En lectura» la elimina.
+- **Fechas de finalización.** Al llegar al final de un libro o marcarlo como «Leído», se registra la fecha local. Volver a consultar el libro conserva esa fecha. Puedes añadirla o corregirla en **Detalles**. Los libros antiguos sin fecha aparecen agrupados en Estadísticas. Cambiar manualmente el estado a «Pendiente» o «En lectura» quita la fecha actual. Usa **Empezar relectura** para conservarla.
 - **Páginas y tiempo.** Una página o vista doble debe permanecer visible al menos tres segundos. Cada página cuenta una vez por libro y día. Las relecturas suman tiempo y los saltos no añaden páginas intermedias. En EPUB se cuentan las páginas de cada capítulo según la presentación en pantalla, por lo que cambiar la tipografía o el tamaño de la ventana puede variar la estimación.
 - **Sesiones y rachas.** El reloj se pausa cuando la ventana pierde el foco, se minimiza, se bloquea el equipo o pasan cinco minutos sin actividad. La racha sigue vigente si leíste hoy o ayer y puede cruzar el 31 de diciembre. El récord anual se limita al año elegido. La media diaria usa los días de lectura y al pie aparece también la media por día natural, incluidos los días sin actividad.
 - **Autores y géneros.** Se muestran hasta cinco de cada uno, por número de títulos distintos con actividad o finalizados durante el año. Las páginas desempatan. Puedes completar los datos desconocidos en **Detalles**.
@@ -176,7 +200,7 @@ Las sesiones se registran desde que empiezas a usar esta versión. Añadir una f
 - **Eliminar de la colección** activa una selección múltiple en la cuadrícula o lista. Selecciona las portadas que quieres quitar y confirma **Quitar seleccionados**. Los libros, archivos, progreso, notas y demás colecciones se conservan.
 - Lector CBR (archivos RAR4/RAR5 con imágenes JPG, PNG, WebP o GIF): portada automática a partir de la primera imagen, género Cómic y manga, páginas ordenadas numéricamente, lectura por defecto de derecha a izquierda (clic en el lateral izquierdo para avanzar; ajustable a izquierda a derecha), zoom, ajuste de página, vista doble con portada individual, salto a página, marcadores, notas, progreso flotante y pantalla completa. El lector conserva los colores de las imágenes, no aplica textura ni ofrece ajustes tipográficos. Las preferencias de manga son independientes de EPUB/PDF.
 - La extracción de CBR se realiza localmente en un hilo de trabajo, sin instalar WinRAR. La copia del CBR y las imágenes numeradas se guardan en la biblioteca local, por lo que ocupan espacio adicional. Los títulos se toman del nombre del archivo y el autor puede editarse manualmente.
-- Límites de CBR: 512 MiB de archivo, hasta 3000 páginas de 32 MiB cada una y 2 GiB de imágenes extraídas en total; no se admiten RAR cifrados ni multivolumen. Por ahora no hay OCR, búsqueda de texto ni subrayados en mangas. Se conserva el formato de catálogo de 0.4.0, pero versiones anteriores no reconocen los nuevos libros CBR.
+- Límites de CBR: 512 MiB de archivo, hasta 3000 páginas de 32 MiB cada una y 2 GiB de imágenes extraídas en total; no se admiten RAR cifrados ni multivolumen. La búsqueda global incluye reconocimiento de texto en mangas. Las imágenes no admiten subrayado de palabras. Se conserva el formato de catálogo de 0.4.0, pero versiones anteriores no reconocen los nuevos libros CBR.
 
 ### Versión 0.4.0
 
@@ -224,7 +248,7 @@ El proceso principal controla el acceso a los archivos con IPC limitado y valida
 ## Límites actuales
 
 - EPUB y PDF sin DRM; EPUB de hasta 100 MB y PDF de hasta 1 GB (1024 MiB). La memoria y velocidad dependen de la complejidad del PDF, sus imágenes y páginas. Los archivos dañados o cifrados pueden no abrirse.
-- Los PDF escaneados sin capa de texto se pueden leer y marcar, pero no permiten buscar ni subrayar palabras; no hay OCR. Sus páginas conservan los colores originales del documento.
+- En los PDF escaneados sin capa de texto puedes buscar con el OCR de **Buscar en libros** y guardar marcadores. Para subrayar palabras hace falta una capa de texto. Sus páginas conservan los colores originales del documento.
 - La disponibilidad del texto de la sinopsis y la resolución de la portada dependen del archivo y de la edición catalogada. Si la consulta falla, puedes reintentarla o completar la ficha a mano. La clasificación automática solo asigna géneros reconocidos.
-- La búsqueda muestra hasta 200 coincidencias. Las vistas dobles dependen del espacio de lectura disponible.
+- La búsqueda del lector muestra hasta 200 coincidencias. La búsqueda global cuenta las coincidencias y presenta hasta 50 fragmentos por título. Las vistas dobles dependen del espacio de lectura disponible.
 - SQLite y la firma digital del instalador quedan pendientes.

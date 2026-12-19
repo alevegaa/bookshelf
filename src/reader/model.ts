@@ -1,3 +1,4 @@
+import type { PageMeasure, Remaining } from '../../electron/pace'
 import type { BookPatch, HighlightColor, Location, MarkLocation } from '../../electron/types'
 import type { MutableRefObject } from 'react'
 export type Theme = 'light'|'sepia'|'dark'
@@ -10,8 +11,8 @@ export interface ReaderSettings {
 export const defaults: ReaderSettings = {theme:'light',texture:'paper',epubScale:110,pdfScale:100,font:'original',lineHeight:1.55,margin:24,pageWidth:820,continuous:false,spread:false,fit:'page',direction:'rtl'}
 export interface TextSelection {location:MarkLocation;text:string}
 export interface SearchHit {location:Location;text:string;label:string}
-export interface PageInfo { current:number;total:number;chapter?:boolean }
-export interface ReaderPageUi { onPages:(pages:string[])=>void; progress:number; progressVisible:boolean; onActivity:()=>void; onPageInfo:(info:PageInfo)=>void }
+export interface PageInfo extends Remaining { current:number;total:number;chapter?:boolean }
+export interface ReaderPageUi { onPages:(pages:string[],info?:PageMeasure)=>void; progress:number; progressVisible:boolean; onActivity:()=>void; onPageInfo:(info:PageInfo)=>void }
 export type SavePosition = (patch:BookPatch)=>void
 export interface SpokenPage { key:string; text:string; atEnd:boolean }
 export interface ReaderControls {

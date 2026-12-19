@@ -1,3 +1,6 @@
+import type { PageMeasure, paceFor } from '../../electron/pace'
+import { animateTurn, useAmbience } from './ambience'
+import { ReadingBar } from './ReadingBar'
 import { Editor, newCard } from '../learning/Editor'
 import type { Card } from '../../electron/learning'
 import { isComic } from '../../electron/types'
@@ -16,7 +19,7 @@ import { colorNames, defaults, emptyControls, highlightColors } from './model'
 import type { ReaderSettings, SearchHit, TextSelection, PageInfo } from './model'
 import './reader.css'
 
-export interface ReaderProps { book:Book; openStudy:()=>void; studyBreak:boolean; studying:boolean; timed:boolean; togglePurpose:()=>void; backLabel?:'Inicio'|'Biblioteca'|'Centro de estudio'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
+export interface ReaderProps { book:Book; pace:ReturnType<typeof paceFor>; openStudy:()=>void; studyBreak:boolean; studying:boolean; timed:boolean; togglePurpose:()=>void; consulting:boolean; accept:()=>void; backLabel?:'Inicio'|'Biblioteca'|'Centro de estudio'|'Resultados'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
 type Panel = 'toc'|'search'|'marks'|'dictionary'|null
 function loadSettings(comic:boolean): ReaderSettings {
   try {
@@ -45,14 +48,10 @@ function PdfPageJump({info,jump}:{info:PageInfo;jump:(page:number)=>void}){
   }
   return <label className="reader-page-jump" title="Ir a la página"><input aria-label="Ir a la página" type="number" min={1} max={info.total} value={editing?draft:String(info.current)} onFocus={()=>{editingRef.current=true;setDraft(String(info.current));setEditing(true)}} onChange={event=>setDraft(event.currentTarget.value)} onBlur={event=>submit(event.currentTarget.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();submit(event.currentTarget.value);event.currentTarget.blur()}}}/><span> / {info.total}</span></label>
 }
-export function Reader({book,openStudy,studyBreak,studying,timed,togglePurpose,backLabel='Biblioteca',onPosition,onClose,onQuote}:ReaderProps) {
+export function Reader({book,pace,consulting,accept,openStudy,studyBreak,studying,timed,togglePurpose,backLabel='Biblioteca',onPosition,onClose,onQuote}:ReaderProps) {
   const [data,setData]=useState<ArrayBuffer>()
   const [error,setError]=useState('')
   const [trackingError, setTrackingError] = useState(false)
-  const showPages = useCallback((pages: string[]) => {
-    void window.bookshelf?.showReadingPages(book.id, pages).catch(() => setTrackingError(true))
-  }, [book.id])
-  useEffect(() => () => showPages([]), [showPages])
   const comic=isComic(book.format)
   const [settings,setSettings]=useState(()=>loadSettings(comic))
   const persistedSettings=useRef(settings)
@@ -97,6 +96,32 @@ export function Reader({book,openStudy,studyBreak,studying,timed,togglePurpose,b
     previousMode.current=studying
   },[studying,position])
   const audio=useNarration(book.format==='epub', controls)
+  const ambient=useAmbience(studyBreak)
+  const host=useRef<HTMLElement>(null)
+  const visible=useRef<{pages:string[];words?:number}>({pages:[]})
+  const lastPatch=useRef<BookPatch>()
+  const preview=useRef(consulting)
+  const tools=useRef({settings,ambient,listening:false,consulting})
+  tools.current={settings,ambient,listening:audio.status!=='idle',consulting}
+  const showPages=useCallback((pages:string[],info:PageMeasure={})=>{
+    const {settings,ambient,listening}=tools.current
+    if(pages.length && !settings.continuous && (info.turn==='next'||info.turn==='back') && host.current){
+      const reversed=comic && settings.direction==='rtl'
+      animateTurn(host.current,ambient.options.effect,(info.turn==='next')!==reversed)
+      ambient.paper()
+    }
+    visible.current={pages,words:info.words}
+    if(tools.current.consulting)return
+    void window.bookshelf?.showReadingPages(book.id,pages,listening?{...info,turn:'listening'}:info)
+      .catch(()=>setTrackingError(true))
+  },[book.id,comic])
+  useEffect(()=>{
+    const {pages,words}=visible.current
+    if(pages.length)showPages(pages,{words,turn:'layout'})
+    if(preview.current&&!consulting&&lastPatch.current)callback.current(lastPatch.current)
+    preview.current=consulting
+  },[showPages,studying,audio.status,consulting])
+  useEffect(()=>()=>{void window.bookshelf?.showReadingPages(book.id,[],{turn:'close'}).catch(()=>{})},[book.id])
   useEffect(()=>{
     // Leave resuming the narration to the reader, even when the next cycle starts.
     if(studyBreak && audio.status==='playing') audio.pause()
@@ -153,7 +178,7 @@ export function Reader({book,openStudy,studyBreak,studying,timed,togglePurpose,b
     }
     document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key)
   },[dismiss,toggleFocus])
-  const save=(patch:BookPatch)=>{if(patch.progress!==undefined)setProgress(patch.progress);if(patch.location)setPosition(patch.location);callback.current(patch)}
+  const save=(patch:BookPatch)=>{lastPatch.current=patch;if(patch.progress!==undefined)setProgress(patch.progress);if(patch.location)setPosition(patch.location);callback.current(patch)}
   const modify=(items:Annotation[])=>{marksRef.current=items;setMarks(items);callback.current({annotations:items})}
   const createMark=(kind:Annotation['kind'],data:Partial<Annotation>={})=>{
     const location=data.location||position
@@ -202,7 +227,7 @@ export function Reader({book,openStudy,studyBreak,studying,timed,togglePurpose,b
   const scale=book.format==='epub'?settings.epubScale:settings.pdfScale
   const changeScale=(delta:number)=>setSettings(s=>book.format==='epub'?{...s,epubScale:Math.min(200,Math.max(70,s.epubScale+delta))}:{...s,pdfScale:Math.min(300,Math.max(50,s.pdfScale+delta))})
   const patchSettings=(patch:Partial<ReaderSettings>)=>setSettings(s=>({...s,...patch}))
-  return <section className={'reader-shell theme-'+settings.theme+' texture-'+settings.texture+(focus?' reader-focus':'')}>
+  return <section ref={host} className={'reader-shell theme-'+settings.theme+' texture-'+settings.texture+(focus?' reader-focus':'')}>
     {card&&<Editor draft={card} books={[book]} save={async item=>{
       if(!window.bookshelf) throw new Error('Biblioteca no disponible.')
       await window.bookshelf.changeLearning({type:'save',item})
@@ -239,6 +264,10 @@ export function Reader({book,openStudy,studyBreak,studying,timed,togglePurpose,b
         <button className="reader-button" onClick={()=>toggleFocus(true)} title="Pantalla completa (F11)" aria-label="Pantalla completa"><Maximize size={18}/></button>
       </div>
     </header>}
+    {consulting&&!focus&&<div className="consult-banner">
+      <Search size={14}/>Consulta · Tu posición se conserva
+      <button className="reader-button" disabled={!pageInfo} onClick={accept}>{studying?'Estudiar desde aquí':'Leer desde aquí'}</button>
+    </div>}
     {focus&&<div className={'focus-exit'+(progressVisible?' visible':'')} onPointerMove={activity}>
       {studyButton}
       <button className="reader-button" onClick={leaveFocus}
@@ -273,5 +302,8 @@ export function Reader({book,openStudy,studyBreak,studying,timed,togglePurpose,b
       </div>)}</aside>}
       {error?<div className="reader-message" role="alert"><h2>No se pudo abrir el libro</h2><p>{error}</p><button className="reader-button" onClick={onClose}>{backLabel==='Inicio'?'Volver a Inicio':'Volver a la biblioteca'}</button></div>:comic?<ComicReader book={{...book,location:position}} settings={settings} controls={controls} onPosition={save} progress={progress} progressVisible={progressVisible&&!focus} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:book.format==='pdf'?<PdfReader book={book} settings={settings} controls={controls} onPosition={save} annotations={marks} onSelection={choose} progress={progress} progressVisible={progressVisible&&!focus} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>:!data?<div className="reader-message" role="status">Abriendo libro…</div>:<EpubReader book={book} data={data} settings={settings} tocOpen={panel==='toc'&&!focus} controls={controls} onPosition={save} annotations={marks} onSelection={choose} onEscape={dismiss} onFocus={toggleFocus} progress={progress} progressVisible={progressVisible&&!focus} onActivity={activity} onPageInfo={setPageInfo} onPages={showPages}/>}
     </div>
+    <div className="paper-fold" aria-hidden="true"/>
+    <ReadingBar book={book} info={pageInfo} pace={pace} ambient={ambient} studying={studying}
+      rest={studyBreak} continuous={settings.continuous} hidden={!!focus}/>
   </section>
 }
