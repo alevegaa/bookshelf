@@ -35,24 +35,31 @@ async function testLaunch() {
     const result = await new Promise((resolve, reject) => {
       socket.onclose = () => reject(new Error('Window closed before loading'))
       socket.onerror = () => reject(new Error('Cannot inspect app window'))
+      // The target may be listed before Chromium replaces about:blank.
+      // Poll from the test process so a navigation cannot discard the wait.
+      let id = 0
+      const inspect = () => {
+        if (socket.readyState !== WebSocket.OPEN) return
+        socket.send(JSON.stringify({
+          id: ++id, method: 'Runtime.evaluate', params: {
+            awaitPromise: true, returnByValue: true,
+            expression: `(async () => {
+              if (document.readyState !== 'complete' ||
+                  !document.querySelector('.app-shell .sidebar button[aria-label="Buscar en libros"]')) return null
+              return [await window.bookshelf.getVersion(), await window.bookshelf.listCollections()]
+            })()`
+          }
+        }))
+      }
       socket.onmessage = event => {
         const response = JSON.parse(event.data)
-        if (response.id === 1) resolve(response)
+        if (response.id !== id) return
+        if (id < 100 && (response.error?.message === 'Execution context was destroyed.' ||
+            response.result?.result?.value === null)) {
+          setTimeout(inspect, 150)
+        } else resolve(response)
       }
-      socket.onopen = () => socket.send(JSON.stringify({
-        id: 1, method: 'Runtime.evaluate', params: {
-          awaitPromise: true, returnByValue: true,
-          expression: `(async () => {
-            for (let i = 0; i < 100; i++) {
-              if (document.querySelector('.app-shell .sidebar button[aria-label="Buscar en libros"]')) {
-                return [await window.bookshelf.getVersion(), await window.bookshelf.listCollections()]
-              }
-              await new Promise(done => setTimeout(done, 100))
-            }
-            throw new Error('Sidebar did not load')
-          })()`
-        }
-      }))
+      socket.onopen = inspect
     })
     assert.equal(result.result?.result?.value?.[0], require('../package.json').version, JSON.stringify(result))
     assert.ok(Array.isArray(result.result.result.value[1]))

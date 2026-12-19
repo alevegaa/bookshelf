@@ -107,7 +107,13 @@ jobs:
             sha256sum --check "$dmg.sha256"
             files+=("$dmg" "$dmg.sha256")
           done
-          gh release upload "$tag" "${files[@]}"
+          missing=()
+          for file in "${files[@]}"; do
+            if ! jq -e --arg file "$file" 'any(.assets[]; .name == $file)' release.json >/dev/null; then
+              missing+=("$file")
+            fi
+          done
+          if (( ${#missing[@]} )); then gh release upload "$tag" "${missing[@]}"; fi
           mkdir downloaded
           for file in "${files[@]}"; do
             curl -fsSL --retry 4 --retry-all-errors --max-time 180 \
@@ -116,6 +122,7 @@ jobs:
           done
           (cd downloaded && sha256sum --check *.dmg.sha256)
           jq -r .body release.json > notes.md
+          if grep -Fqx '## Instalación en macOS' notes.md; then exit 0; fi
           cat >> notes.md <<'NOTES'
 
           ## Instalación en macOS
