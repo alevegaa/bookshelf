@@ -65,7 +65,7 @@ jobs:
           node tests/mac-launch.cjs "$executable"
           cd release
           shasum -a 256 "$DMG" > "$DMG.sha256"
-      - name: Test the readers, study tools and library organizer
+      - name: Test readers, study tools, library organization, profiles and unlockable themes
         run: |
           python3 tests/make-fixtures.py
           ./node_modules/.bin/electron tests/reader-ui.cjs
