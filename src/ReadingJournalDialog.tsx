@@ -60,7 +60,7 @@ export function ReadingJournalDialog({book,close,save}:Props){
     }}>
       <header className="journal-header">
         <div className="journal-cover"><BookCover book={book} detail/></div>
-        <div className="journal-heading"><h2 id="journal-title">Valoración y reseña</h2><strong title={book.title}>{book.title}</strong><span>{book.author} · {book.format.toUpperCase()}</span></div>
+        <div className="journal-heading"><h2 id="journal-title">Valoración y reseña</h2><strong title={book.title}>{book.title}</strong><span>{book.author} · {(book.sourceFormat??book.format).toUpperCase()}</span></div>
         <button ref={closeRef} type="button" className="journal-close" aria-label="Cerrar ficha" disabled={busy} onClick={requestClose}><X size={20}/></button>
       </header>
       <div className="journal-body">

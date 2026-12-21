@@ -172,6 +172,9 @@ test('deleting a book removes only its managed files and associations, preservin
   await library.saveCollection(null,{name:'Temario',bookIds:[a.id,b.id]})
   await library.saveCollection(null,{name:'Lecturas',bookIds:[a.id]})
   const result=await library.deleteBook(a.id)
+  await access(path.join(data,'books',a.id+'.pdf'))
+  await access(path.join(data,'covers',a.id+'.cover'))
+  assert.deepEqual((await library.organize({type:'purge',id:a.id})).warnings,[])
   assert.deepEqual(result.warnings,[])
   assert.deepEqual(result.books.map(book=>book.id),[b.id])
   assert.deepEqual(result.collections.map(c=>c.bookIds),[[b.id],[]])
@@ -246,6 +249,7 @@ test('imports RAR4 and RAR5 comics in natural page order, persists positions and
     assert.deepEqual(saved.location,{kind:'cbr',page:3});assert.deepEqual(saved.annotations[0].location,mark.location)
     assert.deepEqual(Buffer.from((await reopened.readComicPage(book.id,3)).bytes),pages[2])
     await library.deleteBook(book.id)
+    await library.organize({type:'purge',id:book.id})
     await assert.rejects(access(path.join(root,'data','comics',book.id)),{code:'ENOENT'})
     assert.deepEqual(await readFile(original),archive)
   }

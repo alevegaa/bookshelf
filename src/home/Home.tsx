@@ -62,8 +62,8 @@ function Featured({ books, actions, reading }: { books: Book[]; actions: BookAct
         {resume ? <div className="feature-progress">
           <div className="progress"><span style={{width: book.progress + '%'}}/></div>
           <div><span>{book.progress}% leído</span>
-            <span>{position && position.kind !== 'epub' ? 'Página ' + position.page : book.format.toUpperCase()}</span></div>
-        </div> : <div className="feature-format">{book.format.toUpperCase()} · {book.genre}</div>}
+            <span>{position && position.kind !== 'epub' ? 'Página ' + position.page : (book.sourceFormat??book.format).toUpperCase()}</span></div>
+        </div> : <div className="feature-format">{(book.sourceFormat??book.format).toUpperCase()} · {book.genre}</div>}
       </div>
       <div className="feature-buttons">
         <button className="primary-btn" onClick={() => actions.read(book)}>
@@ -132,7 +132,7 @@ function RandomPick({ books, read }: Pick<Props, 'books' | 'read'>) {
       <div aria-live="polite">
         <strong title={book.title}>{book.title}</strong>
         <span title={book.author}>{book.author}</span>
-        <small>{book.format.toUpperCase()} · {book.status}</small>
+        <small>{(book.sourceFormat??book.format).toUpperCase()} · {book.status}</small>
       </div>
     </button>
     <div className="random-actions">
@@ -185,7 +185,7 @@ export const Home = memo(function Home(props: Props) {
         <div className="feature-copy">
           <h2>Tu primer libro</h2>
           <h3>Empieza tu biblioteca</h3>
-          <p>Importa tus archivos EPUB, PDF, CBR o CBZ y empieza a leer en este equipo.</p>
+          <p>Importa tus archivos EPUB, PDF, CBR, CBZ, MOBI, AZW3, TXT o FB2 y empieza a leer en este equipo.</p>
           <button className="primary-btn" disabled={!api || importing} onClick={addBooks}>
             <Plus size={16}/>{importing ? 'Importando…' : 'Añadir libros'}
           </button>

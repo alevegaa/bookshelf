@@ -148,7 +148,7 @@ export function StudyCenter({api,books,reading,study,timer,timed,practice,replac
           <h2>¿Qué vas a estudiar hoy?</h2>
           <p>Cada libro guarda una posición para estudiar y otra para leer por ocio. Tu tiempo de estudio se registra aparte.</p>
           {currentBook?<div className="lc-source"><select aria-label="Libro para estudiar" value={currentBook.id} onChange={e=>select(e.target.value)}>
-            {books.map(b=><option key={b.id} value={b.id}>{b.title} · {b.format.toUpperCase()}</option>)}</select>
+            {books.map(b=><option key={b.id} value={b.id}>{b.title} · {(b.sourceFormat??b.format).toUpperCase()}</option>)}</select>
             <button className="lc-btn" onClick={()=>study(currentBook)}><BookOpen size={16}/>Estudiar</button></div>:
             <button className="lc-btn" onClick={timer}><Timer size={16}/>Estudiar sin libro</button>}
         </section>

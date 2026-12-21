@@ -4,5 +4,5 @@
     "outDir": "../dist-electron", "rootDir": ".", "strict": true,
     "esModuleInterop": true, "skipLibCheck": true, "types": ["node"]
   },
-  "include": ["main.ts", "preload.ts", "floatPreload.ts", "comicWorker.ts", "librarySort.ts", "home.ts", "bookMatches.ts", "textSearch.ts"]
+  "include": ["main.ts", "preload.ts", "floatPreload.ts", "comicWorker.ts", "convertWorker.ts", "convert.ts", "librarySort.ts", "home.ts", "bookMatches.ts", "textSearch.ts"]
 }

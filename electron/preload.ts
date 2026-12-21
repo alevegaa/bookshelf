@@ -4,6 +4,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { LibraryApi, UpdateStatus } from './types'
 
 const api: LibraryApi = {
+  organize: command => ipcRenderer.invoke("organizer:change",command),
+  folders: command => ipcRenderer.invoke("organizer:folders",command),
   getLearning: () => ipcRenderer.invoke('learning:get'),
   changeLearning: command => ipcRenderer.invoke('learning:change', command),
   setPurpose: purpose => ipcRenderer.invoke('learning:purpose', purpose),

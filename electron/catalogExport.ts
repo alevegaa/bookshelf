@@ -32,7 +32,7 @@ export function catalogExport(books: Book[], collections: Collection[], reading:
     const activity = Object.values(reading.byBook[b.id] ?? {})
     return {
       id:b.id, title:b.title, author:b.author, isbn:b.isbn, publisher:b.publisher, publicationDate:b.publicationDate,
-      genres:bookGenres(b), pageCount:b.pageCount ?? b.comicPages, format:b.format, synopsis:b.synopsis,
+      genres:bookGenres(b), pageCount:b.pageCount ?? b.comicPages, format:b.sourceFormat??b.format, synopsis:b.synopsis,
       status:b.status, progress:b.progress, location:b.location, favorite:b.favorite, rating:b.journal?.rating ?? null,
       recommended:b.journal?.recommended ?? null, collections:membership.get(b.id) ?? [],
       addedAt:b.addedAt, finishedOn:b.finishedOn, previousReads:b.previousReads, pace:b.pace, lastReadAt:b.lastReadAt ? new Date(b.lastReadAt).toISOString() : undefined,

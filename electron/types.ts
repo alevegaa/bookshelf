@@ -6,6 +6,9 @@ import type { ReadingHistory } from './readingStats'
 import type { StudyCommand, StudyState } from './study'
 
 export const formats = ['epub', 'pdf', 'cbr', 'cbz'] as const
+export const convertible=['mobi','azw3','txt','fb2'] as const
+export const importFormats=[...formats,...convertible]
+export type SourceFormat=typeof convertible[number]
 export type Format = typeof formats[number]
 export function isComic(format: Format): format is 'cbr' | 'cbz' {
   return format === 'cbr' || format === 'cbz'
@@ -59,6 +62,9 @@ export interface MetadataResult extends MetadataMatch {
   partial?: boolean
 }
 export interface Book extends Edition {
+  sourceFormat?:SourceFormat
+  volume?:import('./series').Volume|null
+  embeddedVolume?:import('./series').Volume
   id: string
   title: string
   author: string
@@ -85,6 +91,7 @@ export interface Book extends Edition {
   journal?: ReadingJournal
 }
 export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'status' | 'progress' | 'favorite' | 'location' | 'annotations' | 'journal'>> & Omit<Edition, 'pageCount'> & {
+  volume?:Book['volume']|'auto'
   readingAction?: {type:'restart'} | {type:'register';date:string} | {type:'remove';index:number;date:string|null}
   appendQuote?: BookQuote
   finishedOn?: string | null
@@ -92,7 +99,7 @@ export type BookPatch = Partial<Pick<Book, 'title' | 'author' | 'genre' | 'statu
   metadataCover?: ArrayBuffer
   openLibraryId?: string
 }
-export interface ExtractedMetadata extends Edition { title?: string; author?: string; subjects?: string[] }
+export interface ExtractedMetadata extends Edition { embeddedVolume?:Book['embeddedVolume'];  title?: string; author?: string; subjects?: string[] }
 export interface DuplicateImport { name: string; bookId: string; linked: boolean }
 export interface ImportResult { books: Book[]; collections: Collection[]; errors: string[]; duplicates: DuplicateImport[] }
 export interface DictionaryEntry {
@@ -118,7 +125,24 @@ export interface ExportOptions {
   includeNotes: boolean
 }
 
+export interface Wish {id:string;title:string;author:string}
+export type OrganizeCommand =
+  | {type:'wish';title:string;author:string}
+  | {type:'forget'|'restore'|'purge';id:string}
+  | {type:'total';name:string;total:number}
+export interface Organization {
+  wishes:Wish[]
+  totals:Record<string,number>
+  trash:{book:Book;removedAt:number}[]
+}
+export interface Scan {
+  folders:{id:string;path:string;offline:boolean}[]
+  found:{id:string;name:string;folder:string}[]
+}
+export type FolderCommand={type:'scan'|'choose'}|{type:'remove';id:string}|{type:'ignore'|'import';ids:string[]}
 export interface LibraryApi {
+  organize(command?:OrganizeCommand):Promise<Organization & {warnings:string[]}>
+  folders(command:FolderCommand):Promise<Scan & {result?:ImportResult}>
   getLearning(): Promise<Learning>
   changeLearning(command:LearningCommand): Promise<Learning>
   setPurpose(purpose:Purpose): Promise<void>

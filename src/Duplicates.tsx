@@ -40,7 +40,7 @@ export function MatchReview({books, copies, details}: Props & { copies: string[]
       {groups.map(group => <section key={group.reason + group.books[0].id}>
         <h3>{group.reason}</h3>
         {group.books.map(book => <button key={book.id} onClick={() => details(book.id)}>
-          <b>{book.format.toUpperCase()}</b>
+          <b>{(book.sourceFormat??book.format).toUpperCase()}</b>
           <span><strong>{book.title}</strong><small>{[book.author, book.publisher, book.publicationDate, book.isbn].filter(Boolean).join(' · ')}</small></span>
           <span>{book.progress}% · {book.annotations?.length ?? 0} marcas{book.journal?.review && ' · Con reseña'}</span>
           <span>Ver ficha</span>

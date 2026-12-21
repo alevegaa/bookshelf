@@ -33,6 +33,11 @@ export async function inspectBook(book: Book): Promise<{metadata: ExtractedMetad
         metadata.publisher = values('publisher')[0] || metadata.publisher
         metadata.synopsis = description(values('description')[0]) || metadata.synopsis
         metadata.publicationDate = publicationDate(values('date')[0]) || metadata.publicationDate
+        const series=opf.querySelector('meta[name="calibre:series"]')?.getAttribute('content')||
+          opf.querySelector('meta[property="belongs-to-collection"]')?.textContent
+        const volume=Number(opf.querySelector('meta[name="calibre:series_index"]')?.getAttribute('content')||
+          opf.querySelector('meta[property="group-position"]')?.textContent)
+        if(series&&Number.isInteger(volume)&&volume>0)metadata.embeddedVolume={name:series,number:volume}
         const pages = opf.querySelector('meta[property="schema:numberOfPages"], meta[name="calibre:pages"]')
         const count = Number(pages?.getAttribute('content') || pages?.textContent)
         if (Number.isSafeInteger(count) && count > 0) metadata.pageCount = count

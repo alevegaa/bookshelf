@@ -51,7 +51,7 @@ export function BookDetails({book, update, study, timed, read, close, refresh, c
     setMessage('')
     setError('')
   }
-  const current: Book = { ...book, ...draft, pageCount: draft.pageCount === null ? undefined : draft.pageCount ?? book.pageCount,
+  const current: Book = { ...book, ...draft, volume:book.volume, pageCount: draft.pageCount === null ? undefined : draft.pageCount ?? book.pageCount,
     finishedOn: draft.finishedOn === null ? undefined : draft.finishedOn ?? book.finishedOn }
   const {title, author, genre, status, pageCount} = current
   const today = localDay()
@@ -80,7 +80,7 @@ export function BookDetails({book, update, study, timed, read, close, refresh, c
         <div className="editor-cover">
           {draft.metadataCover ? <PreviewCover bytes={draft.metadataCover}/> : <BookCover book={book} detail/>}
         </div>
-        <div className="editor-caption"><strong>{book.format.toUpperCase()}</strong>{book.progress}% leído</div>
+        <div className="editor-caption"><strong>{(book.sourceFormat??book.format).toUpperCase()}</strong>{book.progress}% leído</div>
         <button className="tool-btn lookup-start" onClick={() => setFinding(true)} disabled={locked || finding}>
           <Globe2 size={16}/> Buscar en Open Library
         </button>
@@ -96,8 +96,8 @@ export function BookDetails({book, update, study, timed, read, close, refresh, c
         }} disabled={locked || finding}><RefreshCw size={15}/> Extraer del archivo</button>
         {book.openLibraryId && <small>Open Library · {book.openLibraryId}</small>}
         <button className="editor-delete" disabled={locked || finding} onClick={() => {
-          if (window.confirm('¿Eliminar «' + book.title + '» de la biblioteca? Se borrarán la copia local, su portada, progreso, marcadores, notas, estadísticas y ficha de lectura. El archivo original se conservará.')) void run(remove)
-        }}><Trash2 size={15}/> Eliminar de la biblioteca</button>
+          if (window.confirm('¿Mover «' + book.title + '» a la papelera? Podrás recuperarlo en Organizar con su progreso y sus notas. El archivo original se conservará.')) void run(remove)
+        }}><Trash2 size={15}/> Mover a la papelera</button>
       </aside>
 
       <section className="editor-main">

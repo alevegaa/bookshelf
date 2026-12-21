@@ -73,7 +73,7 @@ export function SmartRules({ filter, books, change, busy }: {
     </div>
     <div className="collection-picker smart-preview">
       {preview.slice(0,40).map(b=><div key={b.id} className="collection-book-option"><BookOpen size={16}/>
-        <span><strong>{b.title}</strong><small>{b.author} · {b.genre}</small></span><b>{b.format.toUpperCase()}</b></div>)}
+        <span><strong>{b.title}</strong><small>{b.author} · {b.genre}</small></span><b>{(b.sourceFormat??b.format).toUpperCase()}</b></div>)}
       {preview.length>40 && <p>Y {preview.length-40} libros más.</p>}
       {!preview.length && <p>{ready ? 'No hay coincidencias todavía. Se añadirán automáticamente cuando las haya.' :
         'Completa cada filtro para ver los libros que se incluirán.'}</p>}
