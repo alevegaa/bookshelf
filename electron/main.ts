@@ -1,6 +1,7 @@
+import { FolderInbox } from './folders'
 import { exportOptions } from './catalogExport'
 import { localDay } from './readingStats'
-import { formats } from './types'
+import { importFormats, type FolderCommand, type OrganizeCommand } from './types'
 import { app, shell, BrowserWindow, dialog, ipcMain, session, Menu, nativeImage } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
@@ -48,6 +49,23 @@ async function start() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('achievements:changed', state)
   })
   await library.init()
+  const folders=new FolderInbox(app.getPath('userData'),library)
+  ipcMain.handle('organizer:folders',async(event,command:FolderCommand)=>{
+    assertRenderer(event)
+    if(command.type!=='choose')return folders.run(command)
+    const result=await dialog.showOpenDialog(mainWindow!,{properties:['openDirectory'],title:'Detectar libros en esta carpeta'})
+    return folders.run(command,result.canceled?undefined:result.filePaths[0])
+  })
+  ipcMain.handle('organizer:change',async(event,command?:OrganizeCommand)=>{
+    assertRenderer(event)
+    if(command?.type==='purge'){
+      const choice=await dialog.showMessageBox(mainWindow!,{type:'warning',buttons:['Cancelar','Eliminar definitivamente'],
+        defaultId:0,cancelId:0,message:'¿Eliminar definitivamente este libro de la papelera?',
+        detail:'Se borrarán la copia de BookShelf, sus anotaciones y su progreso. El archivo original se conservará.'})
+      if(choice.response!==1)return library.organize()
+    }
+    return library.organize(command)
+  })
   if (process.platform === 'darwin') {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }
@@ -101,7 +119,7 @@ async function start() {
     assertRenderer(event)
     const result = await dialog.showOpenDialog(mainWindow!, {
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Libros electrónicos', extensions: [...formats] }]
+      filters: [{ name: 'Libros electrónicos', extensions: importFormats }]
     })
     return result.canceled ? { books: library.list(), collections: library.listCollections(), errors: [], duplicates: [] } : library.import(result.filePaths, collectionId)
   })

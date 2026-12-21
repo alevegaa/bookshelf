@@ -19,7 +19,7 @@ import { colorNames, defaults, emptyControls, highlightColors } from './model'
 import type { ReaderSettings, SearchHit, TextSelection, PageInfo } from './model'
 import './reader.css'
 
-export interface ReaderProps { book:Book; pace:ReturnType<typeof paceFor>; openStudy:()=>void; studyBreak:boolean; studying:boolean; timed:boolean; togglePurpose:()=>void; consulting:boolean; accept:()=>void; backLabel?:'Inicio'|'Biblioteca'|'Centro de estudio'|'Resultados'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
+export interface ReaderProps { book:Book; pace:ReturnType<typeof paceFor>; openStudy:()=>void; studyBreak:boolean; studying:boolean; timed:boolean; togglePurpose:()=>void; consulting:boolean; accept:()=>void; backLabel?:'Inicio'|'Biblioteca'|'Centro de estudio'|'Resultados'|'Organizar'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
 type Panel = 'toc'|'search'|'marks'|'dictionary'|null
 function loadSettings(comic:boolean): ReaderSettings {
   try {
@@ -236,7 +236,7 @@ export function Reader({book,pace,consulting,accept,openStudy,studyBreak,studyin
     {trackingError && <div className="reader-save-error" role="alert">No se pudo registrar la lectura.<button aria-label="Cerrar aviso" onClick={()=>setTrackingError(false)}><X size={15}/></button></div>}
     {!focus&&<header className="reader-top">
       <button className="reader-button" aria-label={backLabel} onClick={onClose}><ArrowLeft size={18}/> <span>{backLabel}</span></button>
-      <div className="reader-heading"><BookOpen size={18}/><div><strong>{book.title}</strong><small>{book.format.toUpperCase()} · {book.author}{book.format==='epub'&&pageInfo? ' · Pág. '+pageInfo.current+' de '+pageInfo.total+' en el capítulo':''}</small></div></div>
+      <div className="reader-heading"><BookOpen size={18}/><div><strong>{book.title}</strong><small>{(book.sourceFormat??book.format).toUpperCase()} · {book.author}{book.format==='epub'&&pageInfo? ' · Pág. '+pageInfo.current+' de '+pageInfo.total+' en el capítulo':''}</small></div></div>
       <button className="reader-purpose" aria-pressed={studying} onClick={togglePurpose}
         title={timed?'El temporizador está activo. Termina la sesión para pasar a lectura.':
           studying?'Volver a la lectura de ocio':'Cambiar a estudio sin sumar tiempo al objetivo de lectura'}

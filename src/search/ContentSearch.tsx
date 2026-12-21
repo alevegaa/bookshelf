@@ -9,7 +9,7 @@ function Results({group,open}:{group:Group;open:Open}){
   const [shown,setShown]=useState(3)
   const {book,count,hits}=group
   return <section className="passage-group">
-    <header><span>{book.format.toUpperCase()}</span>
+    <header><span>{(book.sourceFormat??book.format).toUpperCase()}</span>
       <div><h2>{book.title}</h2><small>{book.author}</small></div>
       <strong>{count} {count===1?'coincidencia':'coincidencias'}</strong>
     </header>

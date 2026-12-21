@@ -1,5 +1,5 @@
 import { bookGenres } from './genres'
-import { formats, type Book, type Collection } from './types'
+import { importFormats, type Book, type Collection } from './types'
 
 export const fields = {
   status:'Estado', genre:'Género', author:'Autor', format:'Formato', favorite:'Favorito', rating:'Valoración',
@@ -20,7 +20,7 @@ export const numeric: Partial<Record<Field, {min:number; max:number; step:number
   pages:{min:1,max:999999,step:1}, year:{min:1000,max:9999,step:1},
 }
 export const options: Partial<Record<Field, string[]>> = {
-  status:['Pendiente','En lectura','Leído'], format:formats.map(f=>f.toUpperCase()),
+  status:['Pendiente','En lectura','Leído'], format:importFormats.map(f=>f.toUpperCase()),
   favorite:['Sí','No'], recommended:['Sí','No','Sin indicar'], review:['Sí','No'],
 }
 export function operatorsFor(field: Field): Operator[] {
@@ -66,7 +66,8 @@ function matches(book: Book, {field,operator,value}: Rule) {
     case 'favorite': values = [yesNo(book.favorite)]; break
     case 'recommended': values = [yesNo(book.journal?.recommended)]; break
     case 'review': values = [yesNo(typeof book.journal?.review === 'string' && !!book.journal.review.trim())]; break
-    case 'format': case 'status': case 'title': case 'author': case 'publisher': values = [book[field] ?? '']; break
+    case 'format': values=[book.sourceFormat??book.format]; break
+    case 'status': case 'title': case 'author': case 'publisher': values = [book[field] ?? '']; break
     default: return false
   }
   const query = fold(value)

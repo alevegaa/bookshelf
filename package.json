@@ -1,6 +1,6 @@
 {
   "name": "bookshelf",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "description": "A local-first ebook library for desktop",
   "main": "dist-electron/main.js",
@@ -12,10 +12,12 @@
     "package": "npm run build && node scripts/generate-icon.cjs && electron-builder",
     "build:electron": "tsc -p electron/tsconfig.json && node scripts/build-voice.cjs",
     "test:reader": "python tests/make-fixtures.py && electron tests/reader-ui.cjs",
-    "test": "npm run build:electron && node --test tests/library.test.cjs tests/updates.test.cjs tests/reading.test.cjs tests/home.test.cjs tests/metadata.test.cjs tests/reader-tools.test.cjs tests/duplicates.test.cjs tests/achievements.test.cjs tests/collections-export.test.cjs tests/cbz.test.cjs tests/study.test.cjs tests/learning.test.cjs tests/reading-extras.test.cjs"
+    "test": "npm run build:electron && node --test tests/library.test.cjs tests/updates.test.cjs tests/reading.test.cjs tests/home.test.cjs tests/metadata.test.cjs tests/reader-tools.test.cjs tests/duplicates.test.cjs tests/achievements.test.cjs tests/collections-export.test.cjs tests/cbz.test.cjs tests/study.test.cjs tests/learning.test.cjs tests/reading-extras.test.cjs tests/organizer.test.cjs"
   },
   "dependencies": {
+    "@lingo-reader/mobi-parser": "0.4.7",
     "epubjs": "0.3.93",
+    "fflate": "0.8.4",
     "htmlparser2": "10.0.0",
     "lucide-react": "^0.468.0",
     "node-unrar-js": "2.0.2",
@@ -60,7 +62,10 @@
     "win": {
       "target": "nsis",
       "extraResources": [
-        { "from": "dist-electron/BookShelfSpeech.exe", "to": "BookShelfSpeech.exe" }
+        {
+          "from": "dist-electron/BookShelfSpeech.exe",
+          "to": "BookShelfSpeech.exe"
+        }
       ],
       "icon": "resources/icon.ico"
     },

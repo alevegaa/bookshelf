@@ -1,3 +1,7 @@
+import { validVolume, validNumber, seriesKey } from './series'
+import { convert } from './convert'
+import { convertible, type OrganizeCommand } from './types'
+import { parseOrganizer, emptyOrganizer } from './organizer'
 import { combinePace, validPace, type Pace } from './pace'
 import { addActivity, changeLearning, emptyLearning, parseLearning, unlinkBook, type LearningCommand, type StudyDay } from './learning'
 import { catalogExport, exportOptions } from './catalogExport'
@@ -24,6 +28,7 @@ const statuses = ['Pendiente', 'En lectura', 'Leído']
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)
 
 export class Library {
+  private organizer=emptyOrganizer()
   private files = new FileIndex()
   private books: Book[] = []
   private collections: Collection[] = []
@@ -51,18 +56,25 @@ export class Library {
     try {
       const data: unknown = JSON.parse(await readFile(this.catalog, 'utf8'))
       // Read the original array format as well as the new atomic catalog snapshot.
-      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; books?: unknown; collections?: unknown; reading?: unknown; learning?: unknown; achievements?: unknown }
+      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; organizer?:unknown; books?: unknown; collections?: unknown; reading?: unknown; learning?: unknown; achievements?: unknown }
       if (!state || (!Array.isArray(data) && state.version !== 2) || !Array.isArray(state.books) || state.books.some(b => !b || !validId(b.id) || !formats.includes(b.format)) || !Array.isArray(state.collections)) {
         throw new Error('El catálogo no es válido')
+      }
+      this.organizer=parseOrganizer(state.organizer)
+      const all=[...state.books,...this.organizer.trash.map(entry=>entry.book)]
+      if(new Set(all.map(b=>b.id.toLowerCase())).size!==all.length || all.some(b=>!formats.includes(b.format)||
+        (b.sourceFormat!==undefined&&(!convertible.includes(b.sourceFormat)||b.format!=='epub'))||
+        (b.volume!=null&&!validVolume(b.volume))||(b.embeddedVolume!==undefined&&!validVolume(b.embeddedVolume)))){
+        throw new Error('Datos de libro no válidos.')
       }
       const known = new Set(state.books.map(b => b.id))
       if (state.collections.some(c => !c || !validId(c.id) || typeof c.name !== 'string' || !c.name.trim() || !Array.isArray(c.bookIds) || c.bookIds.some((id: unknown) => !validId(id)))) {
         throw new Error('Las colecciones del catálogo no son válidas')
       }
-      if (state.books.some(b => b.finishedOn !== undefined && (!validDay(b.finishedOn) || b.status !== 'Leído'))) {
+      if (all.some(b => b.finishedOn !== undefined && (!validDay(b.finishedOn) || b.status !== 'Leído'))) {
         throw new Error('Fecha de finalización no válida.')
       }
-      for (const book of state.books) {
+      for (const book of all) {
         sanitizeMetadata(book)
         if (book.previousReads !== undefined && (!Array.isArray(book.previousReads) || book.previousReads.length>10000 ||
           book.previousReads.some((day:unknown)=>day!==null && !validDay(day)))) throw new Error('Historial de relecturas no válido.')
@@ -146,7 +158,7 @@ export class Library {
         const candidate = new Library(staging)
         await candidate.loadCatalog()
         const ids = new Set<string>()
-        for (const book of candidate.books) {
+        for (const book of [...candidate.books,...candidate.organizer.trash.map(entry=>entry.book)]) {
           if (ids.has(book.id) || typeof book.title !== 'string' || typeof book.author !== 'string' || typeof book.genre !== 'string' || !statuses.includes(book.status) || typeof book.favorite !== 'boolean' || !Number.isFinite(book.progress) || book.progress < 0 || book.progress > 100) throw new Error('Datos de libro no válidos.')
           ids.add(book.id)
           const name = book.id+'.'+book.format
@@ -170,6 +182,7 @@ export class Library {
         await rename(root,previous)
         try { await rename(staging,root) }
         catch(error) { await rename(previous,root); throw error }
+        this.organizer = candidate.organizer
         this.books = candidate.books
         this.files = candidate.files
         this.collections = candidate.collections
@@ -197,15 +210,15 @@ export class Library {
     this.pending = next.catch(() => {})
     return next
   }
-  private serialize(books = this.books, collections = this.collections, reading = this.reading, achievements = this.achievements.unlocked, learning = this.learning) {
-    return JSON.stringify({ version: 2, books, collections, reading, achievements, learning })
+  private serialize(books = this.books, collections = this.collections, reading = this.reading, achievements = this.achievements.unlocked, learning = this.learning, organizer = this.organizer) {
+    return JSON.stringify({ version: 2, books, collections, reading, achievements, learning, organizer })
   }
-  private async save(next: Book[], collections = this.collections, reading = this.reading, learning = this.learning) {
+  private async save(next: Book[], collections = this.collections, reading = this.reading, learning = this.learning, organizer = this.organizer) {
     const state = measureAchievements(next, reading, this.achievements.unlocked, b => this.files.identity(b))
     const temporary = this.catalog + '.' + randomUUID() + '.tmp'
     try {
-      const json = this.serialize(next, collections, reading, state.unlocked, learning)
-      if (learning !== this.learning && Buffer.byteLength(json) > 32*1024*1024) throw new Error('El catálogo supera el tamaño admitido en las copias de seguridad.')
+      const json = this.serialize(next, collections, reading, state.unlocked, learning, organizer)
+      if (Buffer.byteLength(json) > 32*1024*1024) throw new Error('El catálogo supera el tamaño admitido en las copias de seguridad.')
       await writeFile(temporary, json, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
       // Preserve the last committed catalog before replacing it.
       const backup = this.catalog + '.previous'
@@ -220,6 +233,7 @@ export class Library {
       } finally { await unlink(backupTemp).catch(() => {}) }
       await rename(temporary, this.catalog)
     } finally { await unlink(temporary).catch(() => {}) }
+    this.organizer=organizer
     this.books = next
     this.collections = collections
     this.reading = reading
@@ -342,16 +356,7 @@ export class Library {
       return this.listCollections()
     })
   }
-  deleteBook(id: string): Promise<DeleteBookResult> {
-    return this.queue(async () => {
-      const book = this.find(id)
-      // Commit the removal first; a failed catalog write must not erase the file.
-      const byBook = { ...this.reading.byBook }
-      delete byBook[id]
-      await this.save(this.books.filter(b => b.id !== id),
-        this.collections.map(c => ({ ...c, bookIds: c.bookIds.filter(bookId => bookId !== id) })),
-        { ...this.reading, byBook }, unlinkBook(this.learning, id))
-      this.files.remove(id)
+  private async eraseFiles(book:Book) {
       const warnings: string[] = []
       for (const [file, description] of [[this.file(book), 'la copia local del libro'], [this.coverFile(book), 'la portada'], [this.coverFile(book) + '.tmp', 'la portada temporal']]) {
         try { await unlink(file) } catch (error) {
@@ -359,7 +364,69 @@ export class Library {
         }
       }
       if(isComic(book.format))try{await rm(this.comicDirectory(book),{recursive:true,force:true})}catch{warnings.push('No se pudieron borrar todas las páginas del cómic del disco.')}
-      return { books: this.list(), collections: this.listCollections(), warnings }
+      return warnings
+  }
+  deleteBook(id: string): Promise<DeleteBookResult> {
+    return this.queue(async () => {
+      const book = this.find(id)
+      const byBook = { ...this.reading.byBook }
+      const entry={
+        book,removedAt:Date.now(),days:byBook[id],
+        groups:this.collections.filter(c=>!c.smart&&c.bookIds.includes(id)).map(c=>c.id),
+        links:this.learning.materials.filter(m=>m.bookId===id).map(m=>({id:m.id,source:m.kind==='card'?m.sourceId:''}))
+      }
+      delete byBook[id]
+      const organizer={...this.organizer,trash:[entry,...this.organizer.trash]}
+      await this.save(this.books.filter(b => b.id !== id),
+        this.collections.map(c => ({ ...c, bookIds: c.bookIds.filter(bookId => bookId !== id) })),
+        { ...this.reading, byBook }, unlinkBook(this.learning, id),organizer)
+      this.files.remove(id)
+      return { books: this.list(), collections: this.listCollections(), warnings:[] }
+    })
+  }
+  organize(command?:OrganizeCommand) {
+    return this.queue(async()=>{
+      let warnings:string[]=[]
+      const next={...this.organizer}
+      if(command?.type==='restore'||command?.type==='purge'){
+        const entry=next.trash.find(t=>t.book.id===command.id)
+        if(!entry)throw new Error('El libro ya no está en la papelera.')
+        const {book,days,groups,links}=entry
+        next.trash=next.trash.filter(t=>t!==entry)
+        if(command.type==='purge'){
+          await this.save(this.books,this.collections,this.reading,this.learning,next)
+          warnings=await this.eraseFiles(book)
+        }else{
+          const info=await lstat(this.file(book))
+          if(!info.isFile()||!info.size)throw new Error('No se encuentra la copia local.')
+          const collections=this.collections.map(c=>!c.smart&&groups.includes(c.id)?{...c,bookIds:[...c.bookIds,book.id]}:c)
+          const reading=days?{...this.reading,byBook:{...this.reading.byBook,[book.id]:days}}:this.reading
+          const sources=new Map(links.map(l=>[l.id,l.source]))
+          const learning={...this.learning,materials:this.learning.materials.map(m=>{
+            if(m.bookId||!sources.has(m.id))return m
+            return m.kind==='card'?{...m,bookId:book.id,sourceId:sources.get(m.id)!}:{...m,bookId:book.id}
+          })}
+          await this.save([book,...this.books],collections,reading,learning,next)
+          await this.indexBooks()
+        }
+      }else if(command){
+        if(command.type==='wish'){
+          const {title,author}=command
+          if(typeof title!=='string'||!title.trim()||title.length>300||typeof author!=='string'||author.length>300)throw new Error('Revisa el título y el autor.')
+          if(next.wishes.some(w=>seriesKey(w.title)===seriesKey(title)&&seriesKey(w.author)===seriesKey(author)))throw new Error('Este libro ya está en tu lista.')
+          next.wishes=[{id:randomUUID(),title:title.trim(),author:author.trim()},...next.wishes]
+        }else if(command.type==='forget'){
+          next.wishes=next.wishes.filter(w=>w.id!==command.id)
+        }else if(command.type==='total'){
+          const {name,total}=command
+          if(typeof name!=='string'||name.length>160||!seriesKey(name)||(total!==0&&!validNumber(total)))throw new Error('Indica un total entre 1 y 9999.')
+          next.totals={...next.totals,[seriesKey(name)]:total}
+          if(!total)delete next.totals[seriesKey(name)]
+        }else throw new Error('Operación no válida.')
+        await this.save(this.books,this.collections,this.reading,this.learning,next)
+      }
+      const {wishes,totals,trash}=this.organizer
+      return structuredClone({wishes,totals,trash:trash.map(({book,removedAt})=>({book,removedAt})),warnings})
     })
   }
   import(paths: string[], collectionId?:string): Promise<ImportResult> {
@@ -371,14 +438,25 @@ export class Library {
       for (const path of paths) {
         const name = basename(path)
         let destination: string | undefined
+        let converted: string | undefined
         let comicDir: string | undefined
         try {
-          const format = extname(name).slice(1).toLowerCase() as Format
+          const extension=extname(name).slice(1).toLowerCase()
+          const sourceFormat=convertible.find(f=>f===extension)
+          const format = (sourceFormat?'epub':extension) as Format
           if (!formats.includes(format)) throw new Error('Formato no admitido')
-          const info = await stat(path)
+          let input=path
+          let info = await stat(path)
+          if(sourceFormat){
+            if(!info.isFile()||info.size>MAX_EPUB_BYTES)throw new Error('El archivo supera el límite de 100 MB o no es válido.')
+            converted=join(this.root,'.convert-'+randomUUID()+'.tmp')
+            await convert(path,sourceFormat,converted)
+            input=converted
+            info=await stat(input)
+          }
           if (!info.isFile() || info.size === 0) throw new Error('El archivo está vacío o no es un archivo válido')
           if (info.size > limitFor(format)) throw new Error('El archivo supera el límite de '+(format === 'pdf' ? '1 GB para PDF' : isComic(format) ? '512 MB para cómics' : '100 MB para EPUB'))
-          const handle = await open(path, 'r')
+          const handle = await open(input, 'r')
           const header = Buffer.alloc(1024)
           let bytesRead: number
           try { ({ bytesRead } = await handle.read(header, 0, header.length, 0)) } finally { await handle.close() }
@@ -386,7 +464,7 @@ export class Library {
           if (format === 'pdf' ? !prefix.includes(Buffer.from('%PDF-')) : format === 'cbr' ? !isRar(prefix) : !(prefix[0] === 0x50 && prefix[1] === 0x4b)) {
             throw new Error('El contenido no coincide con la extensión')
           }
-          const existing = await this.files.match(path, info.size, format, this.books, item => this.file(item))
+          const existing = await this.files.match(input, info.size, format, this.books, item => this.file(item))
           if (existing) {
             const collection = this.collections.find(item => item.id === target)
             const linked = !!collection && !collection.bookIds.includes(existing.id)
@@ -401,8 +479,9 @@ export class Library {
             id: randomUUID(), title: basename(name, extname(name)), originalTitle: basename(name, extname(name)), author: 'Autor desconocido',
             genre: isComic(format)?'Cómic y manga':'Sin categoría', format, status: 'Pendiente', progress: 0, favorite: false, addedAt: new Date().toISOString()
           }
+          if(sourceFormat)book.sourceFormat=sourceFormat
           destination = this.file(book)
-          await copyFile(path, destination, constants.COPYFILE_EXCL)
+          await copyFile(input, destination, constants.COPYFILE_EXCL)
           const copied = await stat(destination)
           if (!copied.isFile() || !copied.size || copied.size > limitFor(format)) throw new Error('La copia supera el límite permitido')
           if(isComic(format)){comicDir=this.comicDirectory(book);book.comicPages=await extractComic(destination,comicDir)}
@@ -413,7 +492,7 @@ export class Library {
           if (destination) await unlink(destination).catch(() => {})
           if (comicDir) await rm(comicDir,{recursive:true,force:true}).catch(()=>{})
           errors.push(name + ': ' + (error instanceof Error ? error.message : 'No se pudo importar'))
-        }
+        } finally { if(converted)await unlink(converted).catch(()=>{}) }
       }
       return { books: this.list(), collections: this.listCollections(), errors, duplicates }
     })
@@ -513,6 +592,9 @@ export class Library {
         const bytes = Buffer.from(cover)
         if (imageMime(bytes) && bytes.length <= 10 * 1024 * 1024) await this.writeCover(book, bytes, 'automatic')
       }
+      if(metadata.embeddedVolume&&validVolume(metadata.embeddedVolume)){
+        book.embeddedVolume={name:metadata.embeddedVolume.name.trim(),number:metadata.embeddedVolume.number}
+      }
       book.metadataScanned = true
       await this.save(this.books.map(b => b.id === id ? book : b))
       return { ...book }
@@ -548,6 +630,14 @@ export class Library {
       // A study session has a separate position and never finishes the leisure book.
       if (studying && patch.location) patch = {location:patch.location}
       const book = { ...original }
+      if(patch.volume!==undefined){
+        if(patch.volume==='auto')delete book.volume
+        else if(patch.volume===null)book.volume=null
+        else if(validVolume(patch.volume)){
+          const {name,number,order}=patch.volume
+          book.volume={name:name.trim(),number,order}
+        }else throw new Error('Revisa la saga y el número de tomo.')
+      }
       if (patch.readingAction !== undefined) {
         const action=patch.readingAction
         if (!action || Object.keys(patch).length!==1) throw new Error('Acción de lectura no válida.')

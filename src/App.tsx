@@ -1,3 +1,6 @@
+import { Organizer } from './Organizer'
+import { Layers } from 'lucide-react'
+import type { Scan, FolderCommand } from '../electron/types'
 import { ContentSearch } from './search/ContentSearch'
 import { ScanSearch } from 'lucide-react'
 import type { Location } from '../electron/types'
@@ -30,7 +33,7 @@ import { bookGenres, standardGenres } from '../electron/genres'
 
 const filters = ['Todos', 'En lectura', 'Pendiente', 'Leído', 'Favoritos'] as const
 type Filter = typeof filters[number]
-type Page = 'home' | 'library' | 'statistics' | 'achievements' | 'learn' | 'search'
+type Page = 'home' | 'library' | 'statistics' | 'achievements' | 'learn' | 'search' | 'organize'
 const metadataTasks = new Set<string>()
 const sortStorageKey='bookshelf.library.sort'
 const loadBookSort=():BookSort=>{try{return parseBookSort(localStorage.getItem(sortStorageKey))}catch{return 'recent'}}
@@ -77,6 +80,42 @@ export default function App() {
   const selected = books.find(b => b.id === selectedId)
   const reading = books.find(b => b.id === readingId)
   const api = window.bookshelf
+  const [scan,setScan]=useState<Scan>({folders:[],found:[]})
+  const [folderBusy,setFolderBusy]=useState(false)
+  const [folderError,setFolderError]=useState('')
+  useEffect(()=>{
+    if(!api||folderBusy)return
+    let disposed=false
+    let next:ReturnType<typeof setTimeout>
+    const poll=async()=>{
+      try{
+        const result=await api.folders({type:'scan'})
+        if(!disposed){setScan(result);setFolderError('')}
+      }catch{if(!disposed)setFolderError('No se pudieron revisar las carpetas.')}
+      if(!disposed)next=setTimeout(poll,30000)
+    }
+    void poll()
+    return ()=>{disposed=true;clearTimeout(next)}
+  },[api,folderBusy])
+  const folderAction=async(command:FolderCommand)=>{
+    if(!api)return ''
+    setFolderBusy(true)
+    if(command.type==='import')setImporting(true)
+    try{
+      const {result,...fresh}=await api.folders(command)
+      setScan(fresh)
+      if(!result)return command.type==='scan'?'Carpetas revisadas.':''
+      setBooks(result.books)
+      setCollections(result.collections)
+      online.imported(result.books)
+      const notice=(result.books.length-books.length)+' añadidos · '+result.duplicates.length+' duplicados omitidos'
+      if(result.errors.length)throw new Error([notice,...result.errors].join('\n'))
+      return notice
+    }finally{
+      setFolderBusy(false)
+      if(command.type==='import')setImporting(false)
+    }
+  }
   const awards = useAchievements(api)
   const study = useStudyTimer(api)
   const openStudy = () => study.setOpen(true)
@@ -319,6 +358,10 @@ export default function App() {
             onClick={() => navigate('library', item)}><Icon size={17}/> {label}<span>{count}</span></button>
         })}
       </nav>
+      <button title="Organizar" aria-label="Organizar" className={'nav-item'+(page==='organize'?' active':'')}
+        disabled={!api||loading||importing||removeBusy} aria-current={page==='organize'?'page':undefined} onClick={()=>navigate('organize')}>
+        <Layers size={17}/> Organizar {!!scan.found.length&&<span className="update-badge" title="Archivos detectados">{scan.found.length}</span>}
+      </button>
       <div className="side-divider"/>
       <div className="collection-side-head"><span className="side-label">COLECCIONES</span><button className="sidebar-add" aria-label="Nueva colección" title="Nueva colección" disabled={!api||loading||importing||removing||removeBusy} onClick={()=>setCollectionEditor({initialIds:[]})}><FolderPlus size={18}/></button></div>
       <nav className="collection-nav" aria-label="Colecciones">
@@ -332,7 +375,15 @@ export default function App() {
       <div className="sidebar-bottom"><div className="storage-icon"><BookOpen size={17}/></div><div><strong>Tu biblioteca</strong><small>Almacenamiento local</small></div><span className="online-dot"/></div>
     </aside>
     <main className="main">
-      {page==='search' && api ? <ContentSearch api={api} books={books} initial={query}
+      {page==='organize' && api ? <>
+        {(folderError||error)&&<p className="library-notice error">{folderError||error}</p>}
+        <Organizer api={api} books={books} read={startReading} replace={replaceBook}
+          scan={scan} pending={folderBusy} folders={folderAction} restored={async id=>{
+            deletedBooks.current.delete(id)
+            const [list,groups,same]=await Promise.all([api.listBooks(),api.listCollections(),api.identicalCopies()])
+            setBooks(list);setCollections(groups);setCopies(same)
+          }}/>
+        </> : page==='search' && api ? <ContentSearch api={api} books={books} initial={query}
           open={(book,location)=>{setConsult(location);startReading(book)}}/> :
         page === 'learn' && api ? <StudyCenter api={api} books={books} reading={!!reading} study={studyBook}
           timer={openStudy} timed={timed} practice={setPractice} replace={replaceBook}/> :
@@ -375,10 +426,10 @@ export default function App() {
           <button className="cover-wrap cover-button" aria-label={(removing?'Seleccionar ':'Leer ') + book.title} title={(removing?'Seleccionar ':'Leer ')+book.title} aria-pressed={removing?removeIds.includes(book.id):undefined} disabled={removeBusy} onClick={()=>removing?toggleRemove(book.id):startReading(book)}>
             <BookCover book={book}/>{removing&&<span className="book-selection-indicator">{removeIds.includes(book.id)?<CheckSquare size={22}/>:<Square size={22}/>}</span>}
           </button>
-          <div className="book-info"><div className="book-title" title={book.title}>{book.title}</div><div className="book-author">{book.author}</div><div className="book-meta"><span className={'status '+(book.status === 'Leído' ? 'done' : book.status === 'En lectura' ? 'reading' : '')}>{book.status}</span><span>{book.format.toUpperCase()}</span></div>{book.progress > 0 && <div className="progress" title={book.progress + '%'}><span style={{width: book.progress+'%'}}/></div>}<div className="book-card-actions">{removing?<button className="read-card" aria-pressed={removeIds.includes(book.id)} disabled={removeBusy} onClick={()=>toggleRemove(book.id)}>{removeIds.includes(book.id)?<CheckSquare size={14}/>:<Square size={14}/>} {removeIds.includes(book.id)?'Seleccionado':'Seleccionar'}</button>:<button className="read-card" onClick={()=>startReading(book)}><BookOpen size={14}/> {book.location ? 'Continuar lectura' : 'Leer'}</button>}{!removing&&<button className={'card-journal'+(book.journal?' has-journal':'')} title={book.journal?.rating?formatBookRating(book.journal.rating)+'/5 · Valoración y reseña':'Valoración y reseña'} aria-label={'Valorar y reseñar '+book.title} disabled={importing||journalPending||!api} onClick={()=>setJournalId(book.id)}><Star size={16} fill={book.journal?.rating?'currentColor':'none'}/>{book.journal?.rating&&<span>{formatBookRating(book.journal.rating)}/5</span>}</button>}</div></div>
+          <div className="book-info"><div className="book-title" title={book.title}>{book.title}</div><div className="book-author">{book.author}</div><div className="book-meta"><span className={'status '+(book.status === 'Leído' ? 'done' : book.status === 'En lectura' ? 'reading' : '')}>{book.status}</span><span>{(book.sourceFormat??book.format).toUpperCase()}</span></div>{book.progress > 0 && <div className="progress" title={book.progress + '%'}><span style={{width: book.progress+'%'}}/></div>}<div className="book-card-actions">{removing?<button className="read-card" aria-pressed={removeIds.includes(book.id)} disabled={removeBusy} onClick={()=>toggleRemove(book.id)}>{removeIds.includes(book.id)?<CheckSquare size={14}/>:<Square size={14}/>} {removeIds.includes(book.id)?'Seleccionado':'Seleccionar'}</button>:<button className="read-card" onClick={()=>startReading(book)}><BookOpen size={14}/> {book.location ? 'Continuar lectura' : 'Leer'}</button>}{!removing&&<button className={'card-journal'+(book.journal?' has-journal':'')} title={book.journal?.rating?formatBookRating(book.journal.rating)+'/5 · Valoración y reseña':'Valoración y reseña'} aria-label={'Valorar y reseñar '+book.title} disabled={importing||journalPending||!api} onClick={()=>setJournalId(book.id)}><Star size={16} fill={book.journal?.rating?'currentColor':'none'}/>{book.journal?.rating&&<span>{formatBookRating(book.journal.rating)}/5</span>}</button>}</div></div>
           {!removing&&<><button className={'card-favorite ' + (book.favorite ? 'is-favorite' : '')} aria-label={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'} onClick={()=>void update(book.id,{favorite:!book.favorite})}><Heart size={16} fill={book.favorite ? 'currentColor':'none'}/></button>
           <button className="more-btn" title="Detalles" aria-label="Detalles" disabled={importing} onClick={() => setSelectedId(book.id)}><MoreHorizontal size={17}/></button></>}
-        </article>)}</div> : <div className="empty"><BookMarked size={38}/><h3>{activeCollection&&!activeCollection.bookIds.length?'Esta colección está vacía':books.length ? 'No hay libros que coincidan' : 'Tu biblioteca está vacía'}</h3><p>{activeCollection?.smart&&!activeCollection.bookIds.length?'Prueba otros filtros o importa libros que cumplan los requisitos.':activeCollection&&!activeCollection.bookIds.length?'Añade los libros que quieras agrupar.':books.length ? 'Prueba otra búsqueda o cambia el filtro.' : 'Importa tus archivos EPUB, PDF, CBR o CBZ para empezar a leer.'}</p>{activeCollection&&!activeCollection.bookIds.length&&<button className="primary-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}>{activeCollection.smart ? <><ListFilter size={16}/> Revisar filtros</> : <><Plus size={16}/> Añadir a la colección</>}</button>}{!books.length&&!activeCollection && <button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Upload size={16}/> Importar libros</button>}</div>}
+        </article>)}</div> : <div className="empty"><BookMarked size={38}/><h3>{activeCollection&&!activeCollection.bookIds.length?'Esta colección está vacía':books.length ? 'No hay libros que coincidan' : 'Tu biblioteca está vacía'}</h3><p>{activeCollection?.smart&&!activeCollection.bookIds.length?'Prueba otros filtros o importa libros que cumplan los requisitos.':activeCollection&&!activeCollection.bookIds.length?'Añade los libros que quieras agrupar.':books.length ? 'Prueba otra búsqueda o cambia el filtro.' : 'Importa tus archivos EPUB, PDF, CBR, CBZ, MOBI, AZW3, TXT o FB2 para empezar a leer.'}</p>{activeCollection&&!activeCollection.bookIds.length&&<button className="primary-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}>{activeCollection.smart ? <><ListFilter size={16}/> Revisar filtros</> : <><Plus size={16}/> Añadir a la colección</>}</button>}{!books.length&&!activeCollection && <button className="primary-btn" disabled={!api || importing || removing || removeBusy} onClick={() => void importFiles()}><Upload size={16}/> Importar libros</button>}</div>}
       </section>}
       </>}
     </main>
@@ -391,7 +442,7 @@ export default function App() {
     {reading && <Reader key={reading.id} pace={paceFor(books,reading)} consulting={!!consult} accept={()=>setConsult(undefined)} book={consult?{...reading,location:consult}:studying?{...reading,location:sourceMark?.location??reading.studyLocation??reading.location}:reading}
       openStudy={openStudy} studyBreak={studyBlocked(study.state)} studying={studying} timed={timed}
       togglePurpose={()=>timed?openStudy():setStudyReader(!studyReader)}
-      backLabel={page==='search'?'Resultados':page==='learn'?'Centro de estudio':home?'Inicio':'Biblioteca'} onClose={()=>{setReadingId(undefined);setConsult(undefined)}} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{if(!consult||!patch.location)void update(reading.id,patch)}}/>}
+      backLabel={page==='organize'?'Organizar':page==='search'?'Resultados':page==='learn'?'Centro de estudio':home?'Inicio':'Biblioteca'} onClose={()=>{setReadingId(undefined);setConsult(undefined)}} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{if(!consult||!patch.location)void update(reading.id,patch)}}/>}
     <StudyTimer timer={study}/>
     {reading && error && <div className="reader-save-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Cerrar aviso"><X size={15}/></button></div>}
   </div>

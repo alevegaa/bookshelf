@@ -1,0 +1,52 @@
+.app-shell .sidebar{overflow-y:auto;scrollbar-width:thin}
+.app-shell .sidebar .collection-nav{min-height:44px}
+@media(max-height:870px){.app-shell .sidebar{padding-top:16px}.app-shell .brand{padding-bottom:20px}.app-shell .sidebar nav{gap:2px}.app-shell .nav-item{padding-top:8px;padding-bottom:8px}}
+.organize{font-size:13px;max-width:1260px}
+.organize h1{margin-top:0}
+.org-tabs,.org-head,.org-row,.org-select,.org-series form,.org-wish,.org-pair{display:flex;align-items:center;gap:12px}
+.org-tabs{flex-wrap:wrap;margin:23px 0 30px;border-bottom:1px solid var(--line);gap:4px 18px}
+.org-tabs button{border:0;border-bottom:2px solid transparent;color:var(--control-text);background:none;display:flex;align-items:center;gap:8px;padding:12px 0}
+.org-tabs button:is([aria-pressed=true],:hover){border-color:var(--accent);color:var(--accent-text)}
+.org-tabs small,.org-number{padding:3px 7px;border-radius:6px;background:var(--action);color:var(--accent-text);font-size:11px}
+.org-body{border:0;padding:0;margin:0;min-width:0}
+.organize h2,.org-dialog h2{color:var(--title);font-size:18px;margin:0;letter-spacing:-.4px;overflow-wrap:anywhere}
+.org-body p{color:var(--control-text);margin:7px 0 10px;line-height:1.55}
+.org-head{justify-content:space-between;margin-bottom:16px;flex-wrap:wrap}
+.org-head>div{flex:1 1 200px;min-width:0}
+.org-head p{margin-bottom:0}
+.organize .dialog-error{margin:0 0 14px;white-space:pre-line}
+.organize .tool-btn,.org-dialog .tool-btn{font-size:12px;min-height:34px;background:var(--action);color:var(--text);justify-content:center}
+.organize .tool-btn:hover,.org-dialog .tool-btn:hover{background:var(--hover)}
+.org-grid{display:grid;grid-template-columns:minmax(210px,30%) minmax(0,1fr);gap:22px;align-items:start}
+.org-index{display:grid;gap:6px;max-height:65vh;overflow:auto;scrollbar-width:thin;padding:4px}
+.org-index button{display:flex;align-items:center;gap:12px;padding:11px;background:none;border:1px solid transparent;border-radius:10px;color:var(--text);text-align:left;min-width:0}
+.org-index button:hover,.org-index button[aria-pressed=true]{background:var(--surface);border-color:var(--accent-border)}
+.org-index .book-cover{width:38px;height:53px;padding:1px;border-radius:3px;flex:none}
+.org-index .book-cover .cover-title{font-size:6px}
+.org-index .cover-brand,.org-index .cover-bottom,.org-index .cover-author{display:none}
+.org-row>div,.org-index button>span{min-width:0;flex:1;overflow-wrap:anywhere}
+.org-row small,.org-index small,.org-missing small{display:block;color:var(--control-text);font-size:12px;margin-top:5px}
+.org-series{border:1px solid var(--tile-border);background:var(--surface);border-radius:14px;padding:22px}
+.org-series .org-head{align-items:flex-end}
+.org-series .org-head h2{font-size:23px}
+.org-series form{align-items:flex-end;gap:6px}
+.org-series form label,.org-dialog label{display:grid;gap:6px;color:var(--control-text);font-size:12px}
+.org-body input:not([type=checkbox]),.org-dialog :is(input,select){background:var(--field);color:var(--text);padding:9px 10px;border:1px solid var(--control-line);border-radius:7px;font-size:13px;width:100%;min-width:0}
+.org-series form label{max-width:104px}
+.org-missing{background:var(--action);padding:16px;border-radius:9px;margin:20px 0 6px}
+.org-missing>div{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.org-missing .tool-btn{background:var(--field);color:var(--accent-text)}
+.org-row{padding:14px 0;border-bottom:1px solid var(--divider)}
+.org-row:last-child{border:0}
+.org-row b{font-weight:600}
+.org-row input{accent-color:var(--accent)}
+.org-select{justify-content:flex-end;flex-wrap:wrap;margin:16px 0}
+.org-files{margin-top:36px}
+.org-wish{padding:20px;margin:20px 0;background:var(--surface);border:1px solid var(--tile-border);border-radius:10px}
+.org-wish .primary-btn{flex:none}
+.org-dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);width:min(450px,96vw);padding:26px}
+.org-dialog::backdrop{background:var(--scrim)}
+.org-dialog label{margin:14px 0;min-width:0;flex:1}
+.org-dialog .org-select{margin-bottom:0}
+.org-dialog .primary-btn{margin-left:auto}
+@media(max-width:1110px){.org-grid{grid-template-columns:1fr}.org-index{max-height:215px;grid-template-columns:repeat(auto-fit,minmax(182px,1fr))}.org-index input{grid-column:1/-1}.org-tabs{font-size:12px}.org-series{padding:16px}.org-row{flex-wrap:wrap}.org-row>div{flex-basis:160px}.org-wish{flex-wrap:wrap}}

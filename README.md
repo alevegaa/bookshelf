@@ -26,6 +26,17 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Organización de la biblioteca en la versión 1.10.0
+
+Abre **Organizar** en la barra lateral.
+
+- **Sagas y tomos** agrupa títulos a partir de los metadatos de serie disponibles en el EPUB y de nombres como `Bruma 01`, `Bruma Vol. 03` o `Bruma - Tomo 5`. El lápiz permite corregir el tomo, cambiar el orden de lectura sin renumerar la colección o excluir un libro. Usa **Asignar libro** para las obras sin numeración.
+- Los números ausentes se calculan desde el 1 hasta el mayor tomo detectado. Si sabes cuántos tomos se publicaron, escribe la cifra en **Total de tomos** y guarda. Pulsa el corazón de un hueco para añadirlo a **Lista de deseos**. También puedes anotar un título y su autor directamente en la lista.
+- En **Detalles → Mover a la papelera**, BookShelf guarda la ficha y los archivos internos. Desde **Papelera** puedes restaurar el progreso, las anotaciones, el historial y las colecciones que sigan existiendo. El borrado definitivo requiere otra confirmación. Las copias de seguridad incluyen la papelera y la lista de deseos.
+- En **Carpetas**, selecciona las carpetas que quieras supervisar en este equipo. BookShelf revisa el primer nivel al abrirse y cada 30 segundos. Incluye los archivos existentes la primera vez. Elige cuáles importar o ignorar. Dejar de supervisar una carpeta conserva todos los libros importados. Los permisos de carpetas no viajan en la copia de seguridad.
+
+**Nuevos formatos.** Importa TXT, FB2, MOBI y AZW3 sin DRM desde **Añadir libros** o desde **Carpetas**. Se genera una copia EPUB local para leer, subrayar, buscar y estudiar. La ficha y los filtros conservan el formato de origen. Se priorizan el texto, los títulos de sección y las imágenes compatibles. La maquetación avanzada, las portadas, los enlaces y algunas imágenes pueden variar o faltar. La entrada y la copia convertida tienen un límite de 100 MB cada una. Conserva los originales para poder reutilizar su diseño.
+
 ## Mejoras de lectura en la versión 1.9.0
 
 ### Ritmo y tiempo restante
@@ -179,7 +190,7 @@ Abre **Estadísticas** en la barra lateral y elige un año. El gráfico permite 
 - **Autores y géneros.** Se muestran hasta cinco de cada uno, por número de títulos distintos con actividad o finalizados durante el año. Las páginas desempatan. Puedes completar los datos desconocidos en **Detalles**.
 - **Objetivo y resumen.** Usa **Fijar objetivo** para elegir cuántos libros quieres terminar ese año. El lápiz permite editarlo o quitarlo. **Ver resumen** muestra las lecturas destacadas en tarjetas que puedes recorrer con los botones o las flechas del teclado. Pulsa Esc para salir.
 
-Las sesiones se registran desde que empiezas a usar esta versión. Añadir una fecha antigua cuenta para los totales y objetivos sin inventar tiempo, páginas ni rachas. El historial y los objetivos se guardan en el catálogo local y en las copias de seguridad. Quitar un libro de una colección conserva su actividad. Eliminarlo de la biblioteca también borra sus estadísticas.
+Las sesiones se registran desde que empiezas a usar esta versión. Añadir una fecha antigua cuenta para los totales y objetivos sin inventar tiempo, páginas ni rachas. El historial y los objetivos se guardan en el catálogo local y en las copias de seguridad. Quitar un libro de una colección conserva su actividad. Al restaurarlo desde la papelera se recuperan también sus estadísticas.
 
 ## Versión 1.0.0
 
@@ -213,7 +224,7 @@ Las sesiones se registran desde que empiezas a usar esta versión. Añadir una f
 ### Versión 0.4.0
 
 - Colecciones personalizadas: crea grupos con tu propio nombre para sagas, temarios o cualquier selección de libros. Desde la barra lateral, pulsa el icono de carpeta con un +, escribe el nombre y selecciona varios libros (o crea la colección vacía). Abre una colección y pulsa **Gestionar** para cambiar el nombre, añadir o quitar libros, o eliminar solo la colección. Un libro puede pertenecer a varias colecciones.
-- En los tres puntos de cada libro, selecciona las colecciones a las que pertenece o pulsa **Eliminar de la biblioteca**. Esta última acción requiere confirmación: elimina su entrada, progreso, notas, marcadores, asociaciones y copia local, pero conserva el archivo original que importaste.
+- En los tres puntos de cada libro, selecciona las colecciones a las que pertenece o pulsa **Mover a la papelera**.
 - El catálogo anterior se lee automáticamente. Al guardar cambios, se convierte al formato versionado que incluye las colecciones, sin perder los libros ni el progreso. Las versiones anteriores a 0.4.0 no reconocen el formato nuevo.
 
 ### Mejoras anteriores
@@ -232,7 +243,7 @@ Las sesiones se registran desde que empiezas a usar esta versión. Añadir una f
 
 ## Primeros pasos
 
-Pulsa **Añadir libros**, selecciona un EPUB o PDF sin DRM o un cómic CBR o CBZ y abre su portada. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. La flecha superior te devuelve a **Inicio** o **Biblioteca**, según desde dónde hayas abierto el libro.
+Pulsa **Añadir libros**, selecciona un EPUB, PDF, MOBI, AZW3, TXT, FB2, CBR o CBZ sin DRM y abre su portada. Usa las flechas del teclado o pulsa los laterales izquierdo y derecho del área de lectura. La flecha superior te devuelve a **Inicio** o **Biblioteca**, según desde dónde hayas abierto el libro.
 
 ## Desarrollo: comprobar y compilar
 
@@ -249,7 +260,7 @@ Para generar un PDF de prueba de 420 MiB sin guardar archivos binarios en Git: `
 
 ## Datos locales
 
-Electron guarda los libros en `library/books`, las portadas en `library/covers`, las páginas CBR y CBZ en `library/comics` y el catálogo, con las colecciones, el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. Eliminar un libro borra la copia gestionada y su portada, no el archivo de origen. Si el sistema operativo impide borrar algún archivo, se muestra un aviso. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
+Electron guarda los libros en `library/books`, las portadas en `library/covers`, las páginas CBR y CBZ en `library/comics` y el catálogo, con las colecciones, el progreso y anotaciones, en `library/catalog.json`, dentro de su directorio `userData`. El borrado definitivo desde la papelera elimina la copia gestionada y su portada. El archivo de origen se conserva. Si el sistema operativo impide borrar algún archivo, se muestra un aviso. Los libros no se suben a Internet ni al repositorio de GitHub. Por ahora el catálogo utiliza JSON con escritura serializada y reemplazo de archivo; SQLite queda pendiente.
 
 El proceso principal controla el acceso a los archivos con IPC limitado y valida los identificadores. El visor bloquea las solicitudes HTTP/HTTPS externas y los scripts de los EPUB. El actualizador consulta GitHub desde el proceso principal sin enviar información de los libros. Usa archivos de fuentes de confianza.
 
