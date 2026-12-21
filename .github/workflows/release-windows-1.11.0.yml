@@ -1,0 +1,94 @@
+name: Publish Windows 1.11.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-windows-1.11.0.yml']
+
+# Promote the exact Windows installer tested in PR #16 (run 50811462873).
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: bb23e09be8fdcdf3ac8e894932a0586df6603a08
+      INSTALLER: BookShelf.Setup.1.11.0.exe
+    steps:
+      - name: Verify the tested archive and the installer checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = "ffa66b30b4189c0c1ece56de8f5a5d13fac89dc1"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17441824871/zip" -o tested.zip
+          echo 'e27677edf5049c161a0061c95c0af444674b93ab45a37e09e65b385ab813de00  tested.zip' | sha256sum --check
+          unzip -p tested.zip 'BookShelf Setup 1.11.0.exe' > "$INSTALLER"
+          expected=$(unzip -p tested.zip SHA256.txt | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  $INSTALLER" > SHA256.txt
+          sha256sum --check SHA256.txt
+          cat SHA256.txt
+      - name: Publish stable Windows release
+        shell: bash
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Novedades de BookShelf 1.11.0
+
+          Abre **Mi perfil** al pie de la barra lateral para ver tu vitrina y tu progreso.
+
+          - **Perfil y vitrina**. Elige un nombre, una foto o tus iniciales. Tus libros favoritos aparecen en la vitrina y puedes destacar hasta tres logros.
+          - **Estantería virtual**. Selecciona la vista de estantería junto a Cuadrícula y Lista para ver tus libros sobre baldas de madera. Se conservan el orden y los filtros.
+          - **Niveles e insignias**. Cada minuto de lectura registrado suma 1 XP. Subes un nivel cada 100 XP y puedes conseguir seis insignias. Se reconoce tu historial anterior y el tiempo de estudio se contabiliza aparte.
+          - **Fondos**. Elige un paisaje o sube una imagen propia y ajusta su intensidad. El perfil y las imágenes se guardan en tu equipo y se incluyen en las copias de seguridad.
+          - **Temas por logros**. Desbloquea Ámbar al terminar tu primer libro, Laguna al leer tres horas en un día y Nebulosa al terminar diez libros distintos. Aplícalos desde el perfil o desde **Configuración → Apariencia**.
+
+          ## Actualización para Windows de 64 bits
+
+          En BookShelf abre **Configuración → Actualizaciones → Buscar actualizaciones**. También puedes descargar **BookShelf.Setup.1.11.0.exe** y elegir conservar tus datos. El instalador sigue sin firma digital, por lo que Windows puede mostrar un aviso de editor desconocido.
+          NOTES
+          gh release create v1.11.0 "$INSTALLER" SHA256.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" --title "BookShelf 1.11.0" --notes-file notes.md --latest
+      - name: Check the public Windows download against the tested installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.11.0"
+          mkdir public
+          for file in "$INSTALLER" SHA256.txt; do
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 4 "$url/$file" -o "public/$file"
+            cmp "$file" "public/$file"
+          done
+          (cd public && sha256sum --check SHA256.txt)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the public release with the BookShelf 1.10.0 updater
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/electron/updates.ts?ref=bfd3f02e04a9eef26682d7a4a9148fda8c9726cc" > updates.mts
+          echo 'c5e9f4e3c1847faa6f4eb4ee7b4a7f9c2d218c8e1b6287524502dd480c401605  updates.mts' | sha256sum --check
+          unset GH_TOKEN
+          node --experimental-transform-types --input-type=module <<'JS'
+          import { WindowsUpdates } from './updates.mts'
+          import { setTimeout as wait } from 'node:timers/promises'
+          import assert from 'node:assert/strict'
+          const updater = new WindowsUpdates({
+            installed: '1.10.0', directory: 'update-test', request: fetch, notify() {}
+          })
+          await updater.init()
+          for (let attempt = 0; attempt < 8; attempt++) {
+            if (attempt) await wait(10000)
+            await updater.check()
+            console.log(updater.status)
+            if (updater.status.phase === 'ready') break
+          }
+          assert.equal(updater.status.phase, 'ready')
+          assert.equal(updater.status.version, '1.11.0')
+          JS
+          cmp "$INSTALLER" update-test/BookShelf-update.exe
