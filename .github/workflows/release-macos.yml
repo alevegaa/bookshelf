@@ -58,13 +58,14 @@ jobs:
           trap 'hdiutil detach "$mountpoint"' EXIT
           app="$RUNNER_TEMP/BookShelf.app"
           ditto "$mountpoint/BookShelf.app" "$app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "${{ steps.version.outputs.version }}"
           codesign --verify --deep --strict --verbose=2 "$app"
           executable="$app/Contents/MacOS/BookShelf"
           lipo "$executable" -verify_arch "${{ matrix.cpu }}"
           node tests/mac-launch.cjs "$executable"
           cd release
           shasum -a 256 "$DMG" > "$DMG.sha256"
-      - name: Test the readers and study tools
+      - name: Test the readers, study tools and library organizer
         run: |
           python3 tests/make-fixtures.py
           ./node_modules/.bin/electron tests/reader-ui.cjs
