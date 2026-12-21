@@ -17,6 +17,8 @@ const api: LibraryApi = {
     ipcRenderer.on('study:changed', receive)
     return () => { ipcRenderer.removeListener('study:changed', receive) }
   },
+  getProfile: () => ipcRenderer.invoke('profile:get'),
+  saveProfile: profile => ipcRenderer.invoke('profile:save', profile),
   getAchievements: () => ipcRenderer.invoke('achievements:get'),
   onAchievementsChanged: listener => {
     const receive = (_event: Electron.IpcRendererEvent, state: AchievementSnapshot) => listener(state)

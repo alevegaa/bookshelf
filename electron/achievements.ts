@@ -27,6 +27,7 @@ export type AchievementId = Achievement['id']
 // date of a milestone cannot always be reconstructed from current book data.
 export type Unlocks = Partial<Record<AchievementId, string>>
 export interface AchievementSnapshot {
+  xp: number
   unlocked: Unlocks
   progress: Record<AchievementId, number>
 }
@@ -100,5 +101,5 @@ export function measureAchievements(
     if (!unlocked[id] && progress[id] >= goal) unlocked[id] = retroactive ? 'previous' : today
     if (unlocked[id]) progress[id] = goal
   }
-  return { unlocked, progress }
+  return { unlocked, progress, xp: 0 }
 }

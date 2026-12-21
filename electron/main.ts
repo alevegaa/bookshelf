@@ -113,6 +113,8 @@ async function start() {
   ipcMain.handle('library:book-collections', (event, id: string, collectionIds: string[]) => { assertRenderer(event); return library.setBookCollections(id, collectionIds) })
   ipcMain.handle('library:delete-book', (event, id: string) => { assertRenderer(event); return library.deleteBook(id) })
   ipcMain.handle('library:list', event => { assertRenderer(event); return library.list() })
+  ipcMain.handle('profile:get', event => { assertRenderer(event); return library.getProfile() })
+  ipcMain.handle('profile:save', (event, profile) => { assertRenderer(event); return library.saveProfile(profile) })
   ipcMain.handle('achievements:get', event => { assertRenderer(event); return library.getAchievements() })
   ipcMain.handle('library:copies', event => { assertRenderer(event); return library.identicalCopies() })
   ipcMain.handle('library:import', async (event,collectionId?:string) => {

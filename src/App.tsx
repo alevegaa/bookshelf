@@ -1,3 +1,8 @@
+import { ProfilePage, Milestone } from './profile/ProfilePage'
+import { Avatar } from './profile/Editor'
+import { Landscape } from './profile/Landscape'
+import { emptyProfile, levelFor } from '../electron/profile'
+import { LibraryBig, ChevronRight } from 'lucide-react'
 import { Organizer } from './Organizer'
 import { Layers } from 'lucide-react'
 import type { Scan, FolderCommand } from '../electron/types'
@@ -33,7 +38,7 @@ import { bookGenres, standardGenres } from '../electron/genres'
 
 const filters = ['Todos', 'En lectura', 'Pendiente', 'Leído', 'Favoritos'] as const
 type Filter = typeof filters[number]
-type Page = 'home' | 'library' | 'statistics' | 'achievements' | 'learn' | 'search' | 'organize'
+type Page = 'home' | 'library' | 'statistics' | 'achievements' | 'learn' | 'search' | 'organize' | 'profile'
 const metadataTasks = new Set<string>()
 const sortStorageKey='bookshelf.library.sort'
 const loadBookSort=():BookSort=>{try{return parseBookSort(localStorage.getItem(sortStorageKey))}catch{return 'recent'}}
@@ -42,7 +47,6 @@ export default function App() {
   const [page, setPage] = useState<Page>('home')
   const home = page === 'home'
   const [settings,setSettings]=useState(false)
-  const appearance = useLibraryTheme()
   const [updates, setUpdates] = useState<UpdateStatus>()
   const [books, setBooks] = useState<Book[]>([])
   const [savedCollections,setCollections]=useState<Collection[]>([])
@@ -62,7 +66,14 @@ export default function App() {
   const ascendingSort=isAscendingBookSort(bookSort)
   const sortDirectionLabel=ascendingSort?'Orden ascendente':'Orden descendente'
   useEffect(()=>{try{localStorage.setItem(sortStorageKey,bookSort)}catch{/* optional */}},[bookSort])
-  const [view, setView] = useState<'grid' | 'list'>('grid')
+  const [view, setView] = useState<'grid' | 'list' | 'shelf'>(() => {
+    try {
+      const mode = localStorage.getItem('bookshelf.library.view')
+      if (mode === 'list' || mode === 'shelf') return mode
+    } catch { /* optional */ }
+    return 'grid'
+  })
+  useEffect(()=>{try{localStorage.setItem('bookshelf.library.view',view)}catch{/* optional */}},[view])
   const [journalId,setJournalId]=useState<string>()
   const [journalPending,setJournalPending]=useState(false)
   const [selectedId, setSelectedId] = useState<string>()
@@ -117,6 +128,17 @@ export default function App() {
     }
   }
   const awards = useAchievements(api)
+  const appearance = useLibraryTheme(awards.snapshot?.unlocked)
+  const [profile,setProfile] = useState(emptyProfile)
+  const [profileError,setProfileError] = useState('')
+  useEffect(()=>{
+    let active=true
+    void api?.getProfile().then(p=>{if(active)setProfile(p)}).catch(()=>{
+      if(active)setProfileError('No se pudo leer el perfil. Puedes guardar uno nuevo desde Editar perfil.')
+    })
+    return ()=>{active=false}
+  },[api])
+  const wallpaper = (home || page==='library') && profile.background!=='plain'
   const study = useStudyTimer(api)
   const openStudy = () => study.setOpen(true)
   const [studyReader,setStudyReader]=useState(false)
@@ -372,10 +394,20 @@ export default function App() {
         <Settings2 size={17}/> Configuración
         {updates?.phase === 'ready' && <span className="update-badge">Actualizar</span>}
       </button>
-      <div className="sidebar-bottom"><div className="storage-icon"><BookOpen size={17}/></div><div><strong>Tu biblioteca</strong><small>Almacenamiento local</small></div><span className="online-dot"/></div>
+      <button className="sidebar-bottom profile-link" title="Mi perfil" aria-label="Mi perfil"
+        aria-current={page==='profile'?'page':undefined} disabled={!api||loading||importing||removeBusy}
+        onClick={()=>navigate('profile')}>
+        <Avatar profile={profile}/><div><strong>{profile.name}</strong>
+          <small>Mi perfil · Nivel {levelFor(awards.snapshot?.xp ?? 0).level}</small></div><ChevronRight size={16}/>
+      </button>
     </aside>
-    <main className="main">
-      {page==='organize' && api ? <>
+    <main className={'main'+(wallpaper?' has-wallpaper':'')}>
+      {wallpaper && <div className="library-wallpaper" style={{opacity:profile.intensity/100}}><Landscape profile={profile}/></div>}
+      {page==='profile' && api ? <ProfilePage profile={profile} books={books} snapshot={awards.snapshot}
+        error={awards.error?'No se pudieron cargar los logros.':profileError} appearance={appearance}
+        save={async p=>{setProfile(await api.saveProfile(p));setProfileError('')}} read={startReading}
+        showAwards={()=>navigate('achievements')} showLibrary={()=>navigate('library')}/> :
+        page==='organize' && api ? <>
         {(folderError||error)&&<p className="library-notice error">{folderError||error}</p>}
         <Organizer api={api} books={books} read={startReading} replace={replaceBook}
           scan={scan} pending={folderBusy} folders={folderAction} restored={async id=>{
@@ -420,9 +452,11 @@ export default function App() {
         <div className="section-head"><div><h2>{activeCollection?'Libros de la colección':'Tu colección'}</h2><p>{visible.length} {visible.length===1?'título':'títulos'} en esta vista</p></div><div className="collection-tools">{activeCollection&&!removing&&<button className="tool-btn" disabled={importing} onClick={()=>setCollectionEditor({id:activeCollection.id,initialIds:[]})}><Settings2 size={16}/> {activeCollection.smart ? 'Editar filtros' : 'Gestionar'}</button>}{activeCollection&&!activeCollection.smart&&!removing&&<button className="tool-btn" disabled={importing||!activeCollection.bookIds.length} onClick={()=>{setRemoveIds([]);setRemoving(true)}}><ListMinus size={16}/> Eliminar de la colección</button>}<div className="tool-btn book-sort">
           <button type="button" className="sort-direction" aria-label={`Invertir orden (${sortDirectionLabel.toLowerCase()})`} title={`${sortDirectionLabel} · pulsa para invertir`} onClick={()=>setBookSort(reverseBookSort)}>{ascendingSort?<ArrowUp size={16} aria-hidden="true"/>:<ArrowDown size={16} aria-hidden="true"/>}</button>
           <select aria-label="Ordenar libros" title="Ordenar libros" value={getBookSortOption(bookSort).value} onChange={event=>setBookSort(parseBookSort(event.target.value))}>{bookSortOptions.map(option=><option value={option.value} key={option.value}>{option.label}</option>)}</select>
-        </div><select aria-label="Filtrar por género" className="tool-btn" value={genre} onChange={event=>setGenre(event.target.value)}><option value="">Todos los géneros</option>{genres.map(item=><option key={item}>{item}</option>)}</select><div className="view-toggle"><button title="Cuadrícula" aria-label="Cuadrícula" className={view === 'grid' ? 'chosen' : ''} onClick={() => setView('grid')}><LayoutGrid size={16}/></button><button title="Lista" aria-label="Lista" className={view === 'list' ? 'chosen' : ''} onClick={() => setView('list')}><List size={16}/></button></div></div></div>
+        </div><select aria-label="Filtrar por género" className="tool-btn" value={genre} onChange={event=>setGenre(event.target.value)}><option value="">Todos los géneros</option>{genres.map(item=><option key={item}>{item}</option>)}</select><div className="view-toggle"><button title="Cuadrícula" aria-label="Cuadrícula" className={view === 'grid' ? 'chosen' : ''} onClick={() => setView('grid')}><LayoutGrid size={16}/></button><button title="Lista" aria-label="Lista" className={view === 'list' ? 'chosen' : ''} onClick={() => setView('list')}><List size={16}/></button>
+          <button title="Estantería" aria-label="Estantería" aria-pressed={view==='shelf'} className={view==='shelf'?'chosen':''}
+            onClick={()=>setView('shelf')}><LibraryBig size={16}/></button></div></div></div>
         {removing&&<div className="collection-selection-bar"><div><strong>{removeIds.length} seleccionados</strong><small>Estos libros seguirán en tu biblioteca y en las demás colecciones.</small></div><div className="collection-selection-actions"><button className="tool-btn" disabled={removeBusy||!visible.length} onClick={()=>setRemoveIds(prev=>visible.every(b=>prev.includes(b.id))?prev.filter(id=>!visible.some(b=>b.id===id)):[...new Set([...prev,...visible.map(b=>b.id)])])}>{visible.length&&visible.every(b=>removeIds.includes(b.id))?'Deseleccionar visibles':'Seleccionar visibles'}</button><button className="tool-btn" disabled={removeBusy} onClick={cancelRemove}>Cancelar</button><button className="danger-btn" disabled={removeBusy||!removeIds.length} onClick={()=>{if(window.confirm('¿Quitar '+removeIds.length+' libro(s) de «'+activeCollection?.name+'»? No se borrarán de tu biblioteca.'))void removeSelected()}}><ListMinus size={16}/> {removeBusy?'Quitando…':'Quitar seleccionados'}</button></div></div>}
-        {loading ? <div className="empty" role="status">Cargando biblioteca…</div> : visible.length ? <div className={view === 'grid' ? 'book-grid' : 'book-list'}>{visible.map(book => <article className={(view === 'grid' ? 'book-card' : 'book-row')+(removing?' book-selectable':'')+(removing&&removeIds.includes(book.id)?' book-selected':'')} key={book.id}>
+        {loading ? <div className="empty" role="status">Cargando biblioteca…</div> : visible.length ? <div className={view === 'shelf' ? 'wood-shelf' : view === 'grid' ? 'book-grid' : 'book-list'}>{visible.map(book => <article className={(view === 'list' ? 'book-row' : 'book-card')+(removing?' book-selectable':'')+(removing&&removeIds.includes(book.id)?' book-selected':'')} key={book.id}>
           <button className="cover-wrap cover-button" aria-label={(removing?'Seleccionar ':'Leer ') + book.title} title={(removing?'Seleccionar ':'Leer ')+book.title} aria-pressed={removing?removeIds.includes(book.id):undefined} disabled={removeBusy} onClick={()=>removing?toggleRemove(book.id):startReading(book)}>
             <BookCover book={book}/>{removing&&<span className="book-selection-indicator">{removeIds.includes(book.id)?<CheckSquare size={22}/>:<Square size={22}/>}</span>}
           </button>
@@ -435,6 +469,8 @@ export default function App() {
     </main>
     {showAward && awards.notification && <AchievementToast key={awards.notification.id} item={awards.notification}
       dismiss={awards.dismiss} open={() => navigate('achievements')}/>}
+    {showAward && !awards.notification && awards.milestone && <Milestone text={awards.milestone}
+      dismiss={awards.clearMilestone} open={()=>navigate('profile')}/>}
     {settings&&api&&<SettingsDialog api={api} online={online} updates={updates} appearance={appearance} close={()=>setSettings(false)}/>}
     {journalBook&&<ReadingJournalDialog key={journalBook.id} book={journalBook} close={()=>setJournalId(undefined)} save={journal=>saveJournal(journalBook.id,journal)}/>}
     {selected && <BookDetails key={selected.id+':'+detailRevision} book={selected} update={async patch=>{if(api)replaceBook(await api.updateBook(selected.id,patch))}} read={()=>startReading(selected)} study={()=>studyBook(selected)} timed={timed} close={()=>setSelectedId(undefined)} refresh={()=>refresh(selected)} chooseCover={()=>chooseCover(selected)} busy={metadataBusy} genres={genres} collections={collections} setCollections={ids=>setMembership(selected.id,ids)} remove={()=>deleteBook(selected.id)}/>}
@@ -442,7 +478,7 @@ export default function App() {
     {reading && <Reader key={reading.id} pace={paceFor(books,reading)} consulting={!!consult} accept={()=>setConsult(undefined)} book={consult?{...reading,location:consult}:studying?{...reading,location:sourceMark?.location??reading.studyLocation??reading.location}:reading}
       openStudy={openStudy} studyBreak={studyBlocked(study.state)} studying={studying} timed={timed}
       togglePurpose={()=>timed?openStudy():setStudyReader(!studyReader)}
-      backLabel={page==='organize'?'Organizar':page==='search'?'Resultados':page==='learn'?'Centro de estudio':home?'Inicio':'Biblioteca'} onClose={()=>{setReadingId(undefined);setConsult(undefined)}} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{if(!consult||!patch.location)void update(reading.id,patch)}}/>}
+      backLabel={page==='profile'?'Mi perfil':page==='organize'?'Organizar':page==='search'?'Resultados':page==='learn'?'Centro de estudio':home?'Inicio':'Biblioteca'} onClose={()=>{setReadingId(undefined);setConsult(undefined)}} onQuote={quote=>appendQuote(reading.id,quote)} onPosition={patch=>{if(!consult||!patch.location)void update(reading.id,patch)}}/>}
     <StudyTimer timer={study}/>
     {reading && error && <div className="reader-save-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Cerrar aviso"><X size={15}/></button></div>}
   </div>

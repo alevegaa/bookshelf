@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BookOpenCheck, BookOpenText, CalendarCheck, Check, ChevronRight, CircleCheck, Compass, Crown, Diamond,
   Feather, Glasses, Layers3, LibraryBig, LockKeyhole, MessageSquareQuote, PencilLine, Sparkles, Timer, X } from 'lucide-react'
 import { achievements, rarities, type Achievement, type AchievementSnapshot } from '../../electron/achievements'
+import { rewards } from '../libraryTheme'
 import { TrophyArt } from './TrophyArt'
 import './achievements.css'
 
@@ -10,7 +11,7 @@ const icons = {
   streak: CalendarCheck, critic: Feather, explorer: Compass, quotes: MessageSquareQuote, margin: PencilLine, formats: Layers3,
 }
 
-function Medal({ item, locked = false }: { item: Achievement; locked?: boolean }) {
+export function Medal({ item, locked = false }: { item: Achievement; locked?: boolean }) {
   const Icon = locked && item.secret ? LockKeyhole : icons[item.id]
   return <div className={'ach-medal' + (locked ? ' locked' : '')} aria-hidden="true">
     <div><Icon strokeWidth={1.7}/></div>
@@ -28,6 +29,7 @@ function duration(ms: number) {
 
 function AchievementCard({ item, snapshot }: { item: Achievement; snapshot: AchievementSnapshot }) {
   const { id, goal, name, rarity, secret, description } = item
+  const reward = rewards.find(t=>t.goal===id)
   const date = snapshot.unlocked[id]
   const hidden = secret && !date
   const value = snapshot.progress[id]
@@ -43,7 +45,7 @@ function AchievementCard({ item, snapshot }: { item: Achievement; snapshot: Achi
           : <LockKeyhole size={13} aria-label="Pendiente"/>}
       </div>
       <h2>{hidden ? 'Logro oculto' : name}</h2>
-      <p>{hidden ? 'Descubre el requisito al desbloquearlo.' : description}</p>
+      <p>{hidden ? 'Descubre el requisito al desbloquearlo.' : description}{reward && ' · Tema '+reward.label}</p>
       {hidden ? <div className="ach-mystery" aria-hidden="true"><i/><Sparkles size={14}/><i/></div>
         : <div className="ach-progress">
           <progress aria-label={name} value={value} max={goal} aria-valuetext={progress}/>
@@ -108,10 +110,11 @@ export function AchievementToast({ item, dismiss, open }: { item: Achievement; d
     const timer = window.setTimeout(dismiss, 6000)
     return () => clearTimeout(timer)
   }, [dismiss, item])
+  const reward = rewards.find(t=>t.goal===item.id)
   return <div className="ach-toast" data-rarity={item.rarity} role="status">
     <button className="ach-open" aria-label={'Ver logros · ' + item.name} onClick={() => {dismiss(); open()}}>
       <Medal item={item}/>
-      <div><span>Logro desbloqueado</span><strong>{item.name}</strong><small>{rarities[item.rarity]} <ChevronRight size={13}/></small></div>
+      <div><span>Logro desbloqueado</span><strong>{item.name}</strong><small>{reward ? 'Nuevo tema · '+reward.label : rarities[item.rarity]} <ChevronRight size={13}/></small></div>
     </button>
     <button className="ach-close" aria-label="Cerrar aviso de logro" onClick={dismiss}><X size={15}/></button>
   </div>

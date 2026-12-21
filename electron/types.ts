@@ -151,6 +151,8 @@ export interface LibraryApi {
   studyCommand(command: StudyCommand): Promise<void>
   onStudyChanged(listener: (state: StudyState | null) => void): () => void
   exportCatalog(options: ExportOptions): Promise<string | null>
+  getProfile(): Promise<import('./profile').Profile>
+  saveProfile(profile: import('./profile').Profile): Promise<import('./profile').Profile>
   getAchievements(): Promise<AchievementSnapshot>
   onAchievementsChanged(listener: (state: AchievementSnapshot) => void): () => void
   getReadingHistory(): Promise<ReadingHistory>

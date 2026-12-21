@@ -1,3 +1,4 @@
+import type { Unlocks } from '../electron/achievements'
 import { useState, type CSSProperties } from 'react'
 
 export const libraryThemes = [
@@ -15,6 +16,11 @@ export const colorNames = {
 export type ColorKey = keyof typeof colorNames
 export type Palette = Record<ColorKey,string>
 export type CustomTheme = {id:string; label:string; colors:Palette}
+export const rewards = [
+  { id:'amber', label:'Ámbar', goal:'first', colors:{canvas:'#241915',sidebar:'#1a1210',topbar:'#201613',surface:'#36251d',text:'#fff1d9',accent:'#ffbd6b'} },
+  { id:'lagoon', label:'Laguna', goal:'marathon', colors:{canvas:'#e1f3ec',sidebar:'#c9e6db',topbar:'#f0faf6',surface:'#f9fffc',text:'#133932',accent:'#09645a'} },
+  { id:'nebula', label:'Nebulosa', goal:'ten', colors:{canvas:'#171329',sidebar:'#120f20',topbar:'#19132d',surface:'#292241',text:'#f7f1ff',accent:'#c19afa'} },
+] as const
 export const colorKeys = Object.keys(colorNames) as ColorKey[]
 export const isHex = (value:unknown):value is string => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value)
 const storageKey = 'bookshelf.library.theme'
@@ -73,7 +79,7 @@ function load() {
   const custom: CustomTheme[] = []
   try {
     const saved = localStorage.getItem(storageKey)
-    if (libraryThemes.some(t=>t.id===saved)) theme = saved!
+    if ([...libraryThemes,...rewards].some(t=>t.id===saved)) theme = saved!
     const entries = JSON.parse(localStorage.getItem(customKey) ?? '[]')
     if (Array.isArray(entries)) for (const item of entries) {
       if (typeof item?.id !== 'string' || !/^custom-[a-f0-9-]{36}$/i.test(item.id) ||
@@ -86,11 +92,14 @@ function load() {
   return {theme,custom}
 }
 
-export function useLibraryTheme() {
-  const [{theme,custom},setState] = useState(load)
+export function useLibraryTheme(unlocked: Unlocks = {}) {
+  const [{theme:saved,custom},setState] = useState(load)
+  const allowed = (id: string) => !rewards.some(t=>t.id===id && !unlocked[t.goal])
+  const theme = allowed(saved) ? saved : 'default'
   const [saveError, setSaveError] = useState(false)
-  const active = custom.find(t=>t.id===theme)
+  const active = [...custom,...rewards].find(t=>t.id===theme)
   function changeTheme(next: string, list = custom) {
+    if (!allowed(next)) return
     setState({theme:next,custom:list})
     try {
       if (list !== custom) localStorage.setItem(customKey,JSON.stringify(list))
@@ -106,7 +115,7 @@ export function useLibraryTheme() {
     changeTheme(id===theme?'default':theme,custom.filter(t=>t.id!==id))
   }
   return {
-    theme, custom, changeTheme, saveTheme, deleteTheme, saveError,
+    theme, custom, allowed, active, changeTheme, saveTheme, deleteTheme, saveError,
     base:active ? baseFor(active.colors) : theme, style:active && themeStyle(active.colors),
   }
 }
