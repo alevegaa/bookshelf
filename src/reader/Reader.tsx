@@ -19,7 +19,7 @@ import { colorNames, defaults, emptyControls, highlightColors } from './model'
 import type { ReaderSettings, SearchHit, TextSelection, PageInfo } from './model'
 import './reader.css'
 
-export interface ReaderProps { book:Book; pace:ReturnType<typeof paceFor>; openStudy:()=>void; studyBreak:boolean; studying:boolean; timed:boolean; togglePurpose:()=>void; consulting:boolean; accept:()=>void; backLabel?:'Inicio'|'Biblioteca'|'Centro de estudio'|'Resultados'|'Organizar'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
+export interface ReaderProps { book:Book; pace:ReturnType<typeof paceFor>; openStudy:()=>void; studyBreak:boolean; studying:boolean; timed:boolean; togglePurpose:()=>void; consulting:boolean; accept:()=>void; backLabel?:'Inicio'|'Biblioteca'|'Centro de estudio'|'Resultados'|'Organizar'|'Mi perfil'; onPosition:(patch:BookPatch)=>void; onClose:()=>void; onQuote:(quote:BookQuote)=>Promise<void> }
 type Panel = 'toc'|'search'|'marks'|'dictionary'|null
 function loadSettings(comic:boolean): ReaderSettings {
   try {

@@ -1,6 +1,7 @@
+import { achievements } from '../electron/achievements'
 import { useState, type CSSProperties } from 'react'
 import { BookOpen, Check, ChevronLeft, Copy, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { baseFor, colorKeys, colorNames, isHex, libraryThemes, lowContrast, presetColors, themeStyle,
+import { baseFor, colorKeys, colorNames, isHex, libraryThemes, rewards, lowContrast, presetColors, themeStyle,
   type CustomTheme, type LibraryTheme, type Palette, type useLibraryTheme } from './libraryTheme'
 
 type Appearance = ReturnType<typeof useLibraryTheme>
@@ -19,7 +20,7 @@ function ThemeEditor({appearance,initial,back}:{appearance:Appearance;initial:Dr
   const valid = colorKeys.every(key=>isHex(colors[key]))
   const palette = Object.fromEntries(colorKeys.map(k=>[k,isHex(colors[k]) ? colors[k] : initial.original[k]])) as Palette
   const editing = appearance.custom.some(item=>item.id===initial.id)
-  const duplicate = [...libraryThemes,...appearance.custom].some(item=>item.id!==initial.id &&
+  const duplicate = [...libraryThemes,...rewards,...appearance.custom].some(item=>item.id!==initial.id &&
     item.label.localeCompare(label.trim(),'es',{sensitivity:'base'})===0)
   const canSave = valid && !!label.trim() && !duplicate
   return <form className="theme-editor" onSubmit={e=>{
@@ -68,10 +69,25 @@ function ThemeEditor({appearance,initial,back}:{appearance:Appearance;initial:Dr
   </form>
 }
 
+export function RewardThemes({appearance}:{appearance:Appearance}) {
+  return <div className="theme-cards rewards">
+    {rewards.map(({id,label,goal,colors})=>{
+      const locked = !appearance.allowed(id)
+      const task = achievements.find(a=>a.id===goal)!
+      return <button type="button" className="reward-choice" key={id} disabled={locked}
+        aria-pressed={appearance.theme===id} onClick={()=>appearance.changeTheme(id)}>
+        <Preview base={baseFor(colors)} style={themeStyle(colors)}/>
+        <strong>{label}{appearance.theme===id && <Check size={14}/>}</strong>
+        <small>{locked ? task.description : appearance.theme===id ? 'En uso' : 'Aplicar tema'}</small>
+      </button>
+    })}
+  </div>
+}
+
 export function ThemePicker({appearance}:{appearance:Appearance}) {
   const [draft,setDraft] = useState<Draft>()
   function start(item?:CustomTheme, copy=false) {
-    const colors = item?.colors ?? appearance.custom.find(t=>t.id===appearance.theme)?.colors ?? presetColors(appearance.base as LibraryTheme)
+    const colors = item?.colors ?? appearance.active?.colors ?? presetColors(appearance.base as LibraryTheme)
     setDraft({id:item && !copy ? item.id : 'custom-'+crypto.randomUUID(),
       label:item ? (copy?'Copia de '+item.label:item.label).slice(0,40) : '', colors,original:colors})
   }
@@ -91,6 +107,8 @@ export function ThemePicker({appearance}:{appearance:Appearance}) {
         )}
       </div>
     </fieldset>
+    <h3>Temas por logros</h3>
+    <RewardThemes appearance={appearance}/>
     <div className="theme-row theme-custom-head"><h3>Mis temas</h3>
       <button className="tool-btn" onClick={()=>start()}><Plus size={16}/> Crear tema</button></div>
     {appearance.custom.map(item=><div className="custom-theme" key={item.id}>

@@ -1,3 +1,4 @@
+import { emptyProfile, lifetime, parseProfile, type Profile } from './profile'
 import { validVolume, validNumber, seriesKey } from './series'
 import { convert } from './convert'
 import { convertible, type OrganizeCommand } from './types'
@@ -32,6 +33,7 @@ export class Library {
   private files = new FileIndex()
   private books: Book[] = []
   private collections: Collection[] = []
+  private readMs = 0
   private reading = emptyHistory()
   private learning = emptyLearning()
   private achievements = measureAchievements([], this.reading)
@@ -48,6 +50,7 @@ export class Library {
   private async indexBooks() {
     await this.files.scan(this.books, book => this.file(book))
     this.achievements = measureAchievements(this.books, this.reading, this.achievements.unlocked, b => this.files.identity(b), true)
+    this.achievements.xp = Math.floor(this.readMs / 60000)
   }
   private async loadCatalog() {
     await mkdir(join(this.root, 'books'), { recursive: true })
@@ -56,7 +59,7 @@ export class Library {
     try {
       const data: unknown = JSON.parse(await readFile(this.catalog, 'utf8'))
       // Read the original array format as well as the new atomic catalog snapshot.
-      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; organizer?:unknown; books?: unknown; collections?: unknown; reading?: unknown; learning?: unknown; achievements?: unknown }
+      const state = Array.isArray(data) ? { books: data, collections: [] } : data as { version?: number; readMs?: unknown; organizer?:unknown; books?: unknown; collections?: unknown; reading?: unknown; learning?: unknown; achievements?: unknown }
       if (!state || (!Array.isArray(data) && state.version !== 2) || !Array.isArray(state.books) || state.books.some(b => !b || !validId(b.id) || !formats.includes(b.format)) || !Array.isArray(state.collections)) {
         throw new Error('El catálogo no es válido')
       }
@@ -90,6 +93,7 @@ export class Library {
       const names = genreCatalog(state.books)
       for (const book of state.books) reuseGenreNames(book, names)
       this.reading = parseHistory(state.reading, state.books)
+      this.readMs = lifetime(state.readMs, this.reading, this.organizer)
       this.learning = parseLearning(state.learning, state.books)
       this.books = state.books as Book[]
       this.achievements.unlocked = parseUnlocks(state.achievements)
@@ -119,6 +123,35 @@ export class Library {
       } finally { await unlink(temp).catch(()=>{}) }
     })
   }
+  // Keep the images out of catalog writes on each reader heartbeat.
+  private async readProfile(folder: string) {
+    const path = join(folder, 'profile.json')
+    let info
+    try { info = await lstat(path) }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return emptyProfile()
+      throw error
+    }
+    if (!info.isFile() || info.size > 3300000) throw new Error('Archivo de perfil no válido.')
+    return parseProfile(JSON.parse(await readFile(path, 'utf8')))
+  }
+  getProfile() { return this.queue(() => this.readProfile(this.root)) }
+  saveProfile(input: Profile) {
+    return this.queue(async () => {
+      const profile = parseProfile(input)
+      if (profile.featured.some(id => !this.achievements.unlocked[id])) throw new Error('Logro pendiente.')
+      const temp = join(this.root, randomUUID()+'.tmp')
+      try {
+        await writeFile(temp, JSON.stringify(profile), {flag:'wx', mode:0o600})
+        await rename(temp, join(this.root, 'profile.json'))
+      } finally { await unlink(temp).catch(() => {}) }
+      return profile
+    })
+  }
+  private async copyProfile(source: string, destination: string) {
+    const profile = await this.readProfile(source)
+    await writeFile(join(destination,'profile.json'), JSON.stringify(profile), {flag:'wx', mode:0o600})
+  }
   exportBackup(parent: string): Promise<string> {
     return this.queue(async () => {
       const rel = relative(this.root, parent)
@@ -129,6 +162,7 @@ export class Library {
         for (const name of ['books', 'covers', 'comics']) {
           await cp(join(this.root, name), join(destination, name), { recursive: true, errorOnExist: true, force: false, filter: async source => !(await import('node:fs/promises').then(fs => fs.lstat(source))).isSymbolicLink() })
         }
+        await this.copyProfile(this.root, destination)
         await writeFile(join(destination, 'catalog.json'), this.serialize(), {flag: 'wx', mode: 0o600})
         return destination
       } catch (error) {
@@ -156,6 +190,7 @@ export class Library {
         if ((await regular(catalog)).size > 32*1024*1024) throw new Error('Catálogo demasiado grande.')
         await copyFile(catalog,join(staging,'catalog.json'),constants.COPYFILE_EXCL)
         const candidate = new Library(staging)
+        await this.copyProfile(actual, staging)
         await candidate.loadCatalog()
         const ids = new Set<string>()
         for (const book of [...candidate.books,...candidate.organizer.trash.map(entry=>entry.book)]) {
@@ -186,6 +221,7 @@ export class Library {
         this.books = candidate.books
         this.files = candidate.files
         this.collections = candidate.collections
+        this.readMs = candidate.readMs
         this.reading = candidate.reading
         this.learning = candidate.learning
         this.achievements = candidate.achievements
@@ -210,14 +246,15 @@ export class Library {
     this.pending = next.catch(() => {})
     return next
   }
-  private serialize(books = this.books, collections = this.collections, reading = this.reading, achievements = this.achievements.unlocked, learning = this.learning, organizer = this.organizer) {
-    return JSON.stringify({ version: 2, books, collections, reading, achievements, learning, organizer })
+  private serialize(books = this.books, collections = this.collections, reading = this.reading, achievements = this.achievements.unlocked, learning = this.learning, organizer = this.organizer, readMs = this.readMs) {
+    return JSON.stringify({ version: 2, readMs, books, collections, reading, achievements, learning, organizer })
   }
-  private async save(next: Book[], collections = this.collections, reading = this.reading, learning = this.learning, organizer = this.organizer) {
+  private async save(next: Book[], collections = this.collections, reading = this.reading, learning = this.learning, organizer = this.organizer, readMs = this.readMs) {
     const state = measureAchievements(next, reading, this.achievements.unlocked, b => this.files.identity(b))
+    state.xp = Math.floor(readMs / 60000)
     const temporary = this.catalog + '.' + randomUUID() + '.tmp'
     try {
-      const json = this.serialize(next, collections, reading, state.unlocked, learning, organizer)
+      const json = this.serialize(next, collections, reading, state.unlocked, learning, organizer, readMs)
       if (Buffer.byteLength(json) > 32*1024*1024) throw new Error('El catálogo supera el tamaño admitido en las copias de seguridad.')
       await writeFile(temporary, json, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
       // Preserve the last committed catalog before replacing it.
@@ -233,6 +270,7 @@ export class Library {
       } finally { await unlink(backupTemp).catch(() => {}) }
       await rename(temporary, this.catalog)
     } finally { await unlink(temporary).catch(() => {}) }
+    this.readMs = readMs
     this.organizer=organizer
     this.books = next
     this.collections = collections
@@ -291,7 +329,9 @@ export class Library {
       const ms = Math.min(26 * 3600000, previous.ms + entry.ms)
       const pages = [...new Set([...previous.pages, ...entry.pages])]
       const byBook = { ...this.reading.byBook, [id]: { ...days, [day]: { ms, pages } } }
-      await this.save(this.books, this.collections, { ...this.reading, byBook })
+      const credited = day <= localDay() ? ms - previous.ms : 0
+      await this.save(this.books, this.collections, { ...this.reading, byBook }, this.learning,
+        this.organizer, this.readMs + credited)
     })
   }
   listCollections(): Collection[] {

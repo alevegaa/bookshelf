@@ -26,6 +26,14 @@ Las actualizaciones se descargan directamente desde la publicación pública de 
 
 Para distribuir una actualización, aumenta la versión de `package.json` y `package-lock.json`, compila el instalador de Windows y publica una versión estable de GitHub marcada como última, con etiqueta `vX.Y.Z`, instalador `BookShelf.Setup.X.Y.Z.exe` y `SHA256.txt`. El actualizador verifica el tamaño y el SHA256 que GitHub proporciona para el archivo. Reemplazar el instalador sin aumentar la versión no activa una actualización.
 
+## Perfil y estantería en la versión 1.11.0
+
+- Abre **Mi perfil** al pie de la barra lateral. Desde **Editar perfil** elige tu nombre, una foto o tus iniciales y un fondo para Inicio y la biblioteca. Puedes subir imágenes JPG, PNG o WebP de hasta 12 MB y ajustar la intensidad del fondo. La copia de seguridad incluye el perfil y las imágenes.
+- El corazón de cada libro lo añade a tu vitrina. Pulsa una portada para leer. Puedes destacar hasta tres logros en el orden que elijas. Si dejas la selección vacía, la vitrina se completa automáticamente.
+- Cada minuto de lectura registrado suma **1 XP**. Empiezas en el nivel 1 y subes un nivel cada 100 XP. Se reconoce el tiempo de tu historial anterior, también el de libros en la papelera. Borrar libros conserva los puntos. El estudio y la práctica se contabilizan aparte.
+- Consigue seis insignias al acumular 10, 60, 300, 900, 3000 y 6000 XP. Aplica temas desde el perfil o desde **Configuración → Apariencia**. Desbloqueas **Ámbar** con tu primer libro terminado, **Laguna** al leer tres horas en un día y **Nebulosa** al terminar diez libros distintos.
+- En **Todos los libros** o en una colección, elige **Estantería** junto a Cuadrícula y Lista. Se mantienen los filtros y el orden. La aplicación recuerda la vista y el tema en este equipo.
+
 ## Organización de la biblioteca en la versión 1.10.0
 
 Abre **Organizar** en la barra lateral.

@@ -157,3 +157,85 @@ test('a failed catalog write cannot unlock an achievement or notify the renderer
   await library.update(id,{status:'Leído'})
   assert.equal(library.getAchievements().unlocked.first,localDay())
 })
+
+const { levelFor, emptyProfile, badges } = require('../dist-electron/profile')
+
+test('experience migrates old reading time including trash once and survives purging',async t=>{
+  const {root,folder,library,file,events} = await fixture(t)
+  const {books:[{id}]} = await library.import([file])
+  await library.recordReading(id,today,entry(299999))
+  await library.recordReading(id,today,entry(300000))
+  await library.deleteBook(id)
+  const path = join(folder,'catalog.json')
+  const old = JSON.parse(await readFile(path,'utf8'))
+  delete old.readMs
+  await writeFile(path, JSON.stringify(old))
+  await library.init()
+  assert.equal(library.getAchievements().xp,9)
+  await library.organize({type:'restore',id})
+  assert.equal(library.getAchievements().xp,9)
+  await library.recordReading(id,today,entry(1))
+  assert.equal(events.at(-1).xp,badges[0].xp)
+  await library.recordStudy(today,{studyMs:60000})
+  assert.equal(library.getAchievements().xp,10)
+  await library.deleteBook(id)
+  await library.organize({type:'purge',id})
+  const backup = await library.exportBackup(root)
+  const other = new Library(join(root,'other'))
+  await other.init()
+  await other.restoreBackup(backup)
+  assert.equal(other.getAchievements().xp,10)
+  assert.deepEqual(levelFor(99),{level:1,progress:99})
+  assert.deepEqual(levelFor(100),{level:2,progress:0})
+})
+
+test('experience excludes future dates, overflows of daily time and failed writes',async t=>{
+  const {folder,library,file} = await fixture(t)
+  const {books:[b]}=await library.import([file])
+  const reading = {byBook:{[b.id]:{[today]:entry(26*3600000-1),'2999-12-01':entry(100000)}},goals:{}}
+  await writeFile(join(folder,'catalog.json'),JSON.stringify({version:2,books:[b],collections:[],reading}))
+  await library.init()
+  assert.equal(library.getAchievements().xp,1559)
+  await library.recordReading(b.id,today,entry(300000))
+  assert.equal(library.getAchievements().xp,1560)
+  const previous = join(folder,'catalog.json.previous')
+  await rm(previous)
+  await mkdir(previous)
+  await assert.rejects(library.recordReading(b.id,'2025-03-30',entry(60000)))
+  assert.equal(library.getAchievements().xp,1560)
+})
+
+test('profile, favorite and highlighted achievement survive restart and restore without entering the catalog',async t=>{
+  const {folder,root,library,file} = await fixture(t)
+  const {books:[{id}]}=await library.import([file])
+  assert.deepEqual(await library.getProfile(),emptyProfile())
+  await library.update(id,{status:'Leído',favorite:true})
+  const profile = {...emptyProfile(),name:'Vega',tint:2,background:'forest',featured:['first']}
+  await library.saveProfile(profile)
+  const reopened = new Library(folder)
+  await reopened.init()
+  assert.deepEqual(await reopened.getProfile(),profile)
+  const backup = await reopened.exportBackup(root)
+  await library.saveProfile(emptyProfile())
+  await library.restoreBackup(backup)
+  assert.deepEqual(await library.getProfile(),profile)
+  assert.equal(library.list()[0].favorite,true)
+  assert.ok(!(await readFile(join(folder,'catalog.json'),'utf8')).includes('Vega'))
+  await rm(join(backup,'profile.json'))
+  await library.restoreBackup(backup)
+  assert.deepEqual(await library.getProfile(),emptyProfile())
+})
+
+test('profile rejects locked or repeated awards, unknown backgrounds and external images',async t=>{
+  const {root,library}=await fixture(t)
+  const p = emptyProfile()
+  for (const patch of [{featured:['first']},{featured:['first','first']},{featured:['other']},
+    {name:'  '},{background:'photo'},{tint:10},{background:'__proto__'},{intensity:70},
+    {avatar:'https://example.org/a.jpg'},{photo:'data:image/svg+xml;base64,abc'}]) {
+    await assert.rejects(library.saveProfile({...p,...patch}))
+  }
+  const backup = await library.exportBackup(root)
+  await writeFile(join(backup,'profile.json'),JSON.stringify({...p,photo:'file:///tmp/file'}))
+  await assert.rejects(library.restoreBackup(backup))
+  assert.deepEqual(await library.getProfile(),p)
+})
