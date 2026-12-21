@@ -1,0 +1,94 @@
+name: Publish Windows 1.10.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-windows-1.10.0.yml']
+
+# Promote the exact Windows installer tested in PR #15 (run 50803266371).
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: bfd3f02e04a9eef26682d7a4a9148fda8c9726cc
+      INSTALLER: BookShelf.Setup.1.10.0.exe
+    steps:
+      - name: Verify the tested archive and the installer checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = "61720df4758654d563a4436a17b5949cf7905e71"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17437324253/zip" -o tested.zip
+          echo '3070bd778b424b193e2c39c790d123e834827b5d74b1367f08c5bb179ca914f7  tested.zip' | sha256sum --check
+          unzip -p tested.zip 'BookShelf Setup 1.10.0.exe' > "$INSTALLER"
+          expected=$(unzip -p tested.zip SHA256.txt | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  $INSTALLER" > SHA256.txt
+          sha256sum --check SHA256.txt
+          cat SHA256.txt
+      - name: Publish stable Windows release
+        shell: bash
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Novedades de BookShelf 1.10.0
+
+          Entra en **Organizar** desde la barra lateral para gestionar tu biblioteca.
+
+          - **Sagas y mangas**. BookShelf agrupa los tomos por sus nombres y metadatos. Puedes corregir el orden de lectura, indicar el total de tomos y ver cuáles te faltan.
+          - **Lista de deseos**. Pulsa el corazón de un tomo pendiente o añade cualquier título y su autor.
+          - **Papelera**. Recupera libros con sus anotaciones, progreso e historial. El borrado definitivo requiere confirmación.
+          - **Carpetas**. Elige qué carpetas revisar al abrir la aplicación y cada 30 segundos. Decide qué archivos nuevos importar o ignorar. La revisión se limita al primer nivel de cada carpeta.
+          - **MOBI, AZW3, TXT y FB2**. Los libros sin DRM se convierten en tu equipo a una copia EPUB para leer, subrayar y buscar. La maquetación y algunas imágenes pueden variar. El límite es de 100 MB tanto para el archivo de entrada como para la copia.
+
+          ## Actualización para Windows de 64 bits
+
+          En BookShelf abre **Configuración → Actualizaciones → Buscar actualizaciones**. También puedes descargar **BookShelf.Setup.1.10.0.exe** y elegir conservar tus datos. El instalador sigue sin firma digital, por lo que Windows puede mostrar un aviso de editor desconocido.
+          NOTES
+          gh release create v1.10.0 "$INSTALLER" SHA256.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" --title "BookShelf 1.10.0" --notes-file notes.md --latest
+      - name: Check the public Windows download against the tested installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.10.0"
+          mkdir public
+          for file in "$INSTALLER" SHA256.txt; do
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 4 "$url/$file" -o "public/$file"
+            cmp "$file" "public/$file"
+          done
+          (cd public && sha256sum --check SHA256.txt)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the public release with the BookShelf 1.9.0 updater
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/electron/updates.ts?ref=3ae458884e8283b74dd8080c35fcf5501d786090" > updates.mts
+          echo 'c5e9f4e3c1847faa6f4eb4ee7b4a7f9c2d218c8e1b6287524502dd480c401605  updates.mts' | sha256sum --check
+          unset GH_TOKEN
+          node --experimental-transform-types --input-type=module <<'JS'
+          import { WindowsUpdates } from './updates.mts'
+          import { setTimeout as wait } from 'node:timers/promises'
+          import assert from 'node:assert/strict'
+          const updater = new WindowsUpdates({
+            installed: '1.9.0', directory: 'update-test', request: fetch, notify() {}
+          })
+          await updater.init()
+          for (let attempt = 0; attempt < 8; attempt++) {
+            if (attempt) await wait(10000)
+            await updater.check()
+            console.log(updater.status)
+            if (updater.status.phase === 'ready') break
+          }
+          assert.equal(updater.status.phase, 'ready')
+          assert.equal(updater.status.version, '1.10.0')
+          JS
+          cmp "$INSTALLER" update-test/BookShelf-update.exe
